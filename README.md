@@ -1,8 +1,8 @@
 # GRatta's GameModes
 
-**Beta (0.1.0):** expect bugs, and things may change between versions.
+**Beta (0.2.0):** expect bugs, and things may change between versions.
 
-Free For All and Gun Game for any RETUBED map, and a base for your own modes. Needs TubeKit.
+Free For All, Gun Game and Survival for any RETUBED map, and a base for your own modes. Needs TubeKit.
 
 ## Players
 In a supported map, press **GAME MODES** on the VendO, pick a mode, press **START MATCH**.
@@ -28,8 +28,12 @@ During a match you (or the map file) can set the respawn time, enemies per spawn
 can stand before a respawn is held back (TubeKit's default is 15 m), and when bodies are removed.
 This works on the enemy spawns of TubeKit levels. END MATCH restores the map's own values.
 
+## Records
+Every finished match keeps its best numbers for that map and mode, in the mod's config: the best
+streak, the most kills, and the fastest win. The scoreboard's **Records** line shows them.
+
 ## Modders: add a mode
-Your project must reference `GameModes.dll` (a normal C# project; TubeKit's own build cannot add references), then:
+Reference `GameModes.dll`, then:
 
 ```csharp
 using BepInEx;
@@ -57,6 +61,6 @@ public class HeadHunt : BaseUnityPlugin
 
 Override `Status(match)` to put your mode's progress on the scoreboard.
 
-Callbacks: `OnStart`, `OnKill`, `OnDeath`, `OnRespawn`, `OnEnd`.
+Callbacks: `OnStart`, `OnKill`, `OnDeath`, `OnRespawn`, `OnEnd`, `OnTick`.
 On `Match`: `Kills`, `Deaths`, `Number`, `Switch`, `MapData`, `Weapons`, `Loadout`, `GiveWeapon`,
-`KillSound`, `UpSound`, `DownSound`, `Log`, `Win`.
+`KillSound`, `UpSound`, `DownSound`, `Log`, `Win`, `Lose`, `Override`, `Victory`.

@@ -148,4 +148,88 @@ namespace Gratta.GameModes
                 match.GiveWeapon(ladder[Step]);
         }
     }
+
+    sealed class Survival : GameMode
+    {
+        int wave, lives;
+
+        public override string Id { get { return "survival"; } }
+        public override string Name { get { return "Survival"; } }
+
+        public override void Declare(OptionList options)
+        {
+            options.Number("waves", "Survival: waves", 5, 20);
+            options.Number("waveSeconds", "Survival: seconds per wave", 45, 120);
+            options.Number("lives", "Survival: lives", 3, 10);
+        }
+
+        public override void OnStart(Match match)
+        {
+            wave = 1;
+            lives = Mathf.Max(1, match.Number("lives"));
+            match.Log("survive " + Waves(match) + " waves of " + Seconds(match) + " seconds; the enemies grow each wave.");
+            Arm(match);
+            Ramp(match);
+        }
+
+        public override void OnTick(Match match)
+        {
+            int waveLength = Seconds(match);
+            int waves = Waves(match);
+            int wanted = 1 + (int)(match.Elapsed / waveLength);
+            if (wanted > wave && wanted <= waves)
+            {
+                wave = wanted;
+                match.UpSound();
+                match.Log("wave " + wave + " of " + waves + ".");
+                Ramp(match);
+            }
+            if (match.Elapsed >= waves * waveLength)
+                match.Win("survived all " + waves + " waves.");
+        }
+
+        public override void OnDeath(Match match)
+        {
+            lives--;
+            if (lives <= 0)
+            {
+                match.Lose("overrun on wave " + wave + " of " + Waves(match) + ".");
+                return;
+            }
+            match.Log("killed - " + lives + (lives == 1 ? " life" : " lives") + " left.");
+            match.DownSound();
+        }
+
+        public override void OnRespawn(Match match) { Arm(match); }
+
+        public override string Status(Match match)
+        {
+            if (match.StartedAt <= 0f)
+                return null;
+            int waveLength = Seconds(match);
+            float left = Mathf.Max(0f, waveLength - (match.Elapsed - (wave - 1) * waveLength));
+            return "Wave " + wave + " / " + Waves(match) + "   " + (int)left + "s left\nLives " + lives;
+        }
+
+        int Waves(Match match) { return Mathf.Max(1, match.Number("waves")); }
+        int Seconds(Match match) { return Mathf.Max(5, match.Number("waveSeconds")); }
+
+        static void Arm(Match match)
+        {
+            var weapon = match.Loadout();
+            if (weapon != null)
+                match.GiveWeapon(weapon);
+        }
+
+        /// <summary>Every wave: one more enemy per spawn point, coming back faster, and respawning
+        /// even when the player stands on the spawn.</summary>
+        void Ramp(Match match)
+        {
+            match.Override("enemiesPerSpawn", Mathf.Min(8, wave));
+            match.Override("enemyRespawn", Mathf.Max(3, 30 - wave * 4));
+            match.Override("respawnDistance", 0);
+            if (match.Number("removeBodies") < 0)
+                match.Override("removeBodies", 10);
+        }
+    }
 }

@@ -2,7 +2,7 @@
 // Only "level" is required.
 {
   "level": "YourLevelName",
-  "modes": ["ffa", "gungame"],
+  "modes": ["ffa", "gungame", "survival"],
   "defaultMode": "gungame",
 
   "options": {
@@ -20,6 +20,11 @@
     "killsPerPromotion": 3,
     "levelsLostOnDeath": 1,
     "randomOrder": false,
+
+    // survival
+    "waves": 5,
+    "waveSeconds": 45,
+    "lives": 3,
 
     // enemies during a match; -1 keeps what the level does
     "enemyRespawn": -1,

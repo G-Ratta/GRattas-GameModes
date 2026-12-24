@@ -115,6 +115,37 @@ namespace Gratta.GameModes
             for (int i = 0; i < target; i++)
                 CountKill();
             run.Check("reaching the target wins and ends the match", target > 0 && match == null, "target " + target);
+            var record = Records.Text(GameModesPlugin.I.Shown);
+            run.Check("the win is kept as a record", record != null && record.Contains("streak") && record.Contains("Fastest"),
+                record ?? "no record");
+            run.Check("the scoreboard shows the record", Scoreboard.Panel.CurrentText.Contains("streak"), Scoreboard.Panel.CurrentText);
+
+            run.Stage("a Survival", 120);
+            modeChoice.Value = "survival";
+            numbers["waves"].Value = 2;
+            numbers["waveSeconds"].Value = 8;
+            numbers["lives"].Value = 1;
+            run.PressSetting(rowStart);
+            for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
+            run.Check("survival begins", match != null && match.Running);
+            yield return run.WaitGame(9.5f);
+            int points = 0, perPoint = 0;
+            foreach (var group in Enemies.Groups())
+            {
+                points++;
+                perPoint += group.Field("Enemy").Field<int>("Count").Value;
+            }
+            run.Check("the second wave grows the spawns", points > 0 && perPoint == points * 2,
+                perPoint + " of " + (points * 2) + " across " + points + " spawn(s)");
+            if (match != null)
+                match.Mode.OnDeath(match);
+            yield return run.WaitGame(0.5f);
+            string ending = GameModesPlugin.I.Shown != null ? GameModesPlugin.I.Shown.Result : null;
+            run.Check("running out of lives ends it", match == null && ending != null && ending.Contains("overrun"),
+                match == null ? (ending ?? "no result") : "still running");
+            numbers["waves"].Value = -1;
+            numbers["waveSeconds"].Value = -1;
+            numbers["lives"].Value = -1;
             modeChoice.Value = MapDefault;
 
             run.Stage("back to the Hub", 180);

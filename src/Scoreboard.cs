@@ -26,6 +26,7 @@ namespace Gratta.GameModes
             Line("ratio", "Kills per death", m => "K/D  " + (m.Kills / (float)Mathf.Max(1, m.Deaths)).ToString("0.0"), false);
             Line("streak", "Streak", m => "Streak  " + m.Streak + "   best " + m.BestStreak);
             Line("time", "Time", Clock);
+            Line("records", "Records", m => Records.Text(m));
         }
 
         static Match Shown { get { return GameModesPlugin.I.Shown; } }

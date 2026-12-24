@@ -66,6 +66,7 @@ namespace Gratta.GameModes
             Mod = TubeMod.Register(this);
             Modes.Register(new FreeForAll());
             Modes.Register(new GunGame());
+            Modes.Register(new Survival());
         }
 
         // Start runs after every plugin's Awake, so other mods' modes are all registered by now
@@ -245,6 +246,8 @@ namespace Gratta.GameModes
 
                     if (match == null || !match.Running)
                         continue;
+                    try { match.Mode.OnTick(match); }
+                    catch (Exception e) { Mod.Log.Error("GameModes: " + match.Mode.Id + " tick: " + e); }
                     Enemies.Tick(match);
                     if (timed != match)
                     {
@@ -382,6 +385,7 @@ namespace Gratta.GameModes
                 last = ended;
                 try { ended.Mode.OnEnd(ended); }
                 catch (Exception e) { Mod.Log.Error("GameModes: ending " + ended.Mode.Id + ": " + e); }
+                Records.Submit(ended);
             }
             Info("GameModes: match over.");
             RefreshUi();

@@ -21,6 +21,9 @@ namespace Gratta.GameModes
         public virtual void OnDeath(Match match) { }
         public virtual void OnRespawn(Match match) { }
         public virtual void OnEnd(Match match) { }
+        /// <summary>Runs a few times a second while the match is on, for a mode with a clock of its
+        /// own (a wave timer, for example).</summary>
+        public virtual void OnTick(Match match) { }
         /// <summary>This mode's progress lines on the wrist scoreboard, or null.</summary>
         public virtual string Status(Match match) { return null; }
     }
@@ -113,10 +116,24 @@ namespace Gratta.GameModes
         public float Elapsed { get { return StartedAt <= 0f ? 0f : (Running ? UnityEngine.Time.time : EndedAt) - StartedAt; } }
         /// <summary>How it was decided, or null.</summary>
         public string Result { get; internal set; }
+        /// <summary>True when the player won, false when they lost or the match was ended.</summary>
+        public bool Victory { get; internal set; }
         internal float StartedAt, EndedAt;
+        internal readonly Dictionary<string, int> Overrides = new Dictionary<string, int>();
 
-        /// <summary>A tweak's value: the player's setting, else the map file's, else the default.</summary>
-        public int Number(string key) { return GameModesPlugin.I.Resolve(Map, key); }
+        /// <summary>Sets a tweak's value for this match only: the mode's call beats the player's
+        /// setting. Used to drive things like enemy respawning as a match goes on.</summary>
+        public void Override(string key, int value) { Overrides[key] = value; }
+
+        /// <summary>A tweak's value: the mode's override, else the player's setting, else the map
+        /// file's, else the default.</summary>
+        public int Number(string key)
+        {
+            int value;
+            if (Overrides.TryGetValue(key, out value))
+                return value;
+            return GameModesPlugin.I.Resolve(Map, key);
+        }
         public bool Switch(string key) { return Number(key) != 0; }
 
         /// <summary>The whole map file, for keys of your own mode.</summary>
@@ -139,7 +156,17 @@ namespace Gratta.GameModes
         {
             Log(why);
             Result = why;
+            Victory = true;
             Feedback.Win(this);
+            GameModesPlugin.I.EndMatch();
+        }
+
+        /// <summary>Ends the match as a loss, with the reason.</summary>
+        public void Lose(string why)
+        {
+            Log(why);
+            Result = why;
+            Feedback.Down(this);
             GameModesPlugin.I.EndMatch();
         }
     }
