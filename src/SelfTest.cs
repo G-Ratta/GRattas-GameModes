@@ -94,6 +94,19 @@ namespace Gratta.GameModes
                 yield return run.WaitGame(0.5f);
                 yield return run.Picture("vendo_app", eye, look, 60f);
             }
+            run.Check("the button opens the GameModes app", run.VendoCurrentApp() == "GameModes",
+                "the VendO shows '" + (run.VendoCurrentApp() ?? "nothing") + "'");
+            VendoApp.OpenPage();
+            yield return run.WaitGame(0.8f);
+            run.Check("SETTINGS shows the tweaks page", run.VendoCurrentApp() == "ConfiguR",
+                "the VendO shows '" + (run.VendoCurrentApp() ?? "nothing") + "'");
+            var countdownRow = optionRows["countdown"];
+            bool moved = run.SetSetting(countdownRow, "5");
+            yield return run.WaitGame(1.5f);
+            string shown = run.SettingShown(countdownRow);
+            run.Check("a slider keeps the value it was set to", moved && numbers["countdown"].Value == 5 && shown == "5",
+                "set=" + moved + ", entry=" + numbers["countdown"].Value + ", shows '" + shown + "'");
+            numbers["countdown"].Value = -1;
             run.Check("START MATCH works", run.PressSetting(rowStart) && match != null);
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             run.Check("the match runs after the countdown", match != null && match.Running);
@@ -120,6 +133,27 @@ namespace Gratta.GameModes
             yield return run.WaitGame(0.5f);
             run.Check("END MATCH works", run.PressSetting(rowEnd) && match == null);
             numbers["enemiesPerSpawn"].Value = -1;
+            if (vendo != null)
+            {
+                var vendos = vendo.GetComponentInChildren<Footlong.VendOS.VendOS>(true);
+                Footlong.VendOS.App ours = null;
+                foreach (var app in vendo.GetComponentsInChildren<Footlong.VendOS.App>(true))
+                    if (app.AppName == "GameModes")
+                        ours = app;
+                run.Check("the vendo carries the GameModes app", ours != null, "no app object");
+                if (vendos != null && ours != null)
+                {
+                    vendos.NavigateAppState(ours, null);
+                    yield return run.WaitGame(1.5f);
+                    run.Check("the app opens from the vendo's app list", vendos.CurrentApp == ours,
+                        "current=" + (vendos.CurrentApp != null ? vendos.CurrentApp.AppName : "none"));
+                    yield return run.Picture("vendo_ourapp", eye, look, 60f);
+                    vendos.NavigateHome();
+                    yield return run.WaitGame(1.5f);
+                    run.Check("home leaves the app", vendos.CurrentApp != null && vendos.CurrentApp.AppName == "VendOS",
+                        "current=" + (vendos.CurrentApp != null ? vendos.CurrentApp.AppName : "none"));
+                }
+            }
 
             run.Stage("enemy respawning", 90);
             numbers["enemiesPerSpawn"].Value = 2;

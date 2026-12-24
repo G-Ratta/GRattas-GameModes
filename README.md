@@ -1,12 +1,13 @@
 # GRatta's GameModes
 
-**Beta (0.2.1):** expect bugs, and things may change between versions.
+**Beta (0.3.0):** expect bugs, and things may change between versions.
 
 Free For All, Gun Game and Survival for any RETUBED map, and a base for your own modes. Needs TubeKit.
 
 ## Players
-In a supported map, press **GAME MODES** on the VendO, pick a mode, press **START MATCH**.
-Every tweak is on the same screen. `-1` or `Map` leaves it to the map.
+In a supported map, press **GAME MODES** on the VendO: its own screen opens, with the modes, **START
+MATCH**, **END MATCH**, **HOME** and the match state. **SETTINGS** on that screen holds every tweak
+(`-1` or `Map` leaves it to the map).
 
 ## Wrist scoreboard
 Needs the Configurable Wrist Menus mod. Look at your left wrist during a match, with that hand empty.

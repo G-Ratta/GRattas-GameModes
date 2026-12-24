@@ -35,6 +35,7 @@ namespace Gratta.GameModes
         readonly OptionList options = new OptionList();
         readonly Dictionary<string, ConfigEntry<int>> numbers = new Dictionary<string, ConfigEntry<int>>();
         readonly Dictionary<string, ConfigEntry<string>> switches = new Dictionary<string, ConfigEntry<string>>();
+        readonly Dictionary<string, SettingsRow> optionRows = new Dictionary<string, SettingsRow>();
         readonly List<OptionList.Option> commonOptions = new List<OptionList.Option>();
         readonly List<OptionList.Option> enemyOptions = new List<OptionList.Option>();
         readonly Dictionary<GameMode, List<OptionList.Option>> modeOptions = new Dictionary<GameMode, List<OptionList.Option>>();
@@ -52,6 +53,9 @@ namespace Gratta.GameModes
         /// <summary>The match on the scoreboard: the one playing, else the one that just ended.</summary>
         internal Match Shown { get { return match ?? last; } }
         internal bool Playing { get { return match != null; } }
+        internal SettingsPage Page { get { return page; } }
+        internal string ChosenMode { get { return modeChoice.Value; } }
+        internal void ChooseMode(string id) { modeChoice.Value = id; }
         Coroutine starting;
         bool deathSeen;
         EventTracker hooked;
@@ -170,7 +174,7 @@ namespace Gratta.GameModes
                 Order = 10,
                 Color = new Color(0.86f, 0.42f, 0.16f),
                 AvailableWhen = () => current != null,
-                Press = VendoButtonAction.OpenSettings(page),
+                Press = VendoButtonAction.Run(VendoApp.Press),
             });
         }
 
@@ -183,7 +187,7 @@ namespace Gratta.GameModes
                     var entry = Config.Bind("Tweaks", option.Key, MapDefault, new ConfigDescription(
                         option.Label, new AcceptableValueList<string>(MapDefault, "on", "off")));
                     switches[option.Key] = entry;
-                    page.Choice(entry, option.Label, new List<string> { MapDefault, "on", "off" },
+                    optionRows[option.Key] = page.Choice(entry, option.Label, new List<string> { MapDefault, "on", "off" },
                         new List<string> { "Map", "On", "Off" });
                 }
                 else
@@ -191,7 +195,7 @@ namespace Gratta.GameModes
                     var entry = Config.Bind("Tweaks", option.Key, -1, new ConfigDescription(
                         option.Label + " (-1 = the map's)", new AcceptableValueRange<int>(-1, option.Max)));
                     numbers[option.Key] = entry;
-                    page.Slider(entry, option.Label);
+                    optionRows[option.Key] = page.Slider(entry, option.Label);
                 }
             }
         }
@@ -320,6 +324,7 @@ namespace Gratta.GameModes
         {
             EndMatch();
             last = null;
+            VendoApp.Forget();
             Handout.Forget();
             currentScene = scene;
             current = null;
@@ -346,7 +351,7 @@ namespace Gratta.GameModes
             page.Refresh();
         }
 
-        void StartMatch()
+        internal void StartMatch()
         {
             if (current == null)
                 return;
