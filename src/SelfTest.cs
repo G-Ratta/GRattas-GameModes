@@ -100,6 +100,30 @@ namespace Gratta.GameModes
             yield return run.WaitGame(0.8f);
             run.Check("SETTINGS shows the tweaks page", run.VendoCurrentApp() == "ConfiguR",
                 "the VendO shows '" + (run.VendoCurrentApp() ?? "nothing") + "'");
+            if (vendo != null)
+            {
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                if (es != null)
+                {
+                    var modules = new List<string>();
+                    foreach (var module in es.GetComponents<UnityEngine.EventSystems.BaseInputModule>())
+                        modules.Add(module.GetType().Name);
+                    run.Log("EventSystem modules: " + string.Join(" ", modules.ToArray()));
+                }
+                foreach (var app in vendo.GetComponentsInChildren<Footlong.VendOS.App>(true))
+                {
+                    var raycasters = new List<string>();
+                    foreach (var r in app.GetComponents<UnityEngine.EventSystems.BaseRaycaster>())
+                        raycasters.Add(r.GetType().Name + (r.enabled ? "" : "(off)"));
+                    var kept = new List<string>();
+                    var list = HarmonyLib.Traverse.Create(app).Field("_raycasters").GetValue() as System.Collections.IEnumerable;
+                    if (list != null)
+                        foreach (var x in list)
+                            kept.Add(x != null ? x.GetType().Name : "null");
+                    run.Log("app '" + app.AppName + "': raycasters [" + string.Join(" ", raycasters.ToArray()) +
+                        "] kept [" + string.Join(" ", kept.ToArray()) + "]");
+                }
+            }
             var countdownRow = optionRows["countdown"];
             bool moved = run.SetSetting(countdownRow, "5");
             yield return run.WaitGame(1.5f);

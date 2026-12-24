@@ -100,6 +100,17 @@ namespace Gratta.GameModes
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.sortingOrder = 0;
+            // the game's apps carry the XR raycaster too (the hand's beam hits that one); copy the
+            // raycaster set of a game app, or the beam has nothing to point at over this screen
+            foreach (var reference in vendo.GetComponentsInChildren<App>(true))
+            {
+                if (reference.AppName == null || reference.AppName.StartsWith("tubekit:"))
+                    continue;
+                foreach (var raycaster in reference.GetComponents<UnityEngine.EventSystems.BaseRaycaster>())
+                    if (go.GetComponent(raycaster.GetType()) == null)
+                        go.AddComponent(raycaster.GetType());
+                break;
+            }
             AccessTools.Field(typeof(App), "_appName").SetValue(app, "GameModes");
             AccessTools.Field(typeof(App), "_appColor").SetValue(app, Accent);
             // the picture TubeKit drew for the button, so any app tile of ours looks right
@@ -108,6 +119,13 @@ namespace Gratta.GameModes
                     AccessTools.Field(typeof(App), "_appIcon").GetValue(tubeKitApp));
             Traverse.Create(app).Property("VendOS").SetValue(vendos);
             Register(vendos, app);
+            // the game's UI pointer follows the app's own raycaster list: without this the hand's
+            // beam has nothing to point at over this screen and disappears
+            var kept = AccessTools.Field(typeof(App), "_raycasters").GetValue(app) as System.Collections.IList;
+            if (kept != null)
+                foreach (var raycaster in go.GetComponents<UnityEngine.EventSystems.BaseRaycaster>())
+                    if (!kept.Contains(raycaster))
+                        kept.Add(raycaster);
 
             var screen = go.AddComponent<GameModesScreen>();
             var vendoApp = new VendoApp { App = app };
