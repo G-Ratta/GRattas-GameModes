@@ -1,6 +1,6 @@
 # GRatta's GameModes
 
-**Beta (0.3.0):** expect bugs, and things may change between versions.
+**Beta (0.2.2):** expect bugs, and things may change between versions.
 
 Free For All, Gun Game and Survival for any RETUBED map, and a base for your own modes. Needs TubeKit.
 
