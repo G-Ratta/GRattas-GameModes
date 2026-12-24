@@ -1,0 +1,41 @@
+// Copy this next to your map, name it  yourmap.gamemodes.json  and keep only what you want to change.
+// Only "level" is required.
+{
+  "level": "YourLevelName",
+  "modes": ["ffa", "gungame"],
+  "defaultMode": "gungame",
+
+  "options": {
+    "countdown": 3,
+    "timeLimit": 0,
+    "healOnKill": 0,
+    "spareAmmo": 1,
+    "spawnLock": true,
+    "clearBelt": true,
+    "leftHanded": false,
+    "sounds": true,
+    "haptics": true,
+    "killTarget": 25,
+    "deathPenalty": 0,
+    "killsPerPromotion": 3,
+    "levelsLostOnDeath": 1,
+    "randomOrder": false,
+
+    // enemies during a match; -1 keeps what the level does
+    "enemyRespawn": -1,
+    "enemiesPerSpawn": -1,
+    "respawnDistance": -1,
+    "removeBodies": -1
+  },
+
+  // the Free For All starting gun (leave out for none)
+  "loadout": "AK74",
+
+  // the Gun Game order (leave out for the built-in 16 guns)
+  "weapons": [
+    "G17Gen3",
+    "M4A1",
+    { "gun": "AK74", "ammo": "Round_545x39mm_FMJ_7N6_PS", "magazine": "AK74Magazine_545x39_Bakelite30rd" },
+    "M24A2"
+  ]
+}

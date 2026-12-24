@@ -1,0 +1,14 @@
+{
+  "guid": "gratta.gamemodes",
+  "name": "GRatta's GameModes",
+  "version": "0.1.0",
+  "author": "GRatta",
+  "namespace": "GRatta",
+  "description": "A game mode framework for RETUBED maps, with Free For All and Gun Game.",
+  "retubed": "C:\\RETUBED",
+  "tubekit": "1.2.0",
+  "assembly": "GameModes",
+  "package": {"name": "GameModes", "files": ["README.md", "example.gamemodes.json.txt"]},
+  "bundles": [],
+  "website": ""
+}

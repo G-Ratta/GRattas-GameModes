@@ -1,0 +1,126 @@
+// Desktop self-test. Needs a map with a map file: run it with --also <Nuketown's plugin folder>.
+using System.Collections;
+using System.Collections.Generic;
+using TubeKit;
+
+namespace Gratta.GameModes
+{
+    public partial class GameModesPlugin
+    {
+        void AddSelfTests()
+        {
+            Mod.SelfTest.Suite("main", Main, new SelfTestOptions { TimeLimitSeconds = 600 });
+        }
+
+        static int Living()
+        {
+            int living = 0;
+            foreach (var group in Enemies.Groups())
+                foreach (UnityEngine.Component c in (IEnumerable)group.Field("Alive").GetValue())
+                    if (c != null && !((Footlong.Sosig)c).Dead)
+                        living++;
+            return living;
+        }
+
+        IEnumerator Main(SelfTestRun run)
+        {
+            run.Stage("a map with a map file loads", 240);
+            run.Check("a map file was found", maps.Count > 0, "no *.gamemodes.json");
+            yield return run.Guard("loading", run.LoadLevel("extref://gratta.nuketo/Scene/Nuketown"));
+            yield return run.WaitGame(2.5f);
+            if (!run.Check("the level is matched to its map file", current != null, "no match for the scene"))
+                yield break;
+
+            run.Stage("every weapon", 120);
+            var problems = new List<string>();
+            var weapons = WeaponsFor(current);
+            foreach (var w in weapons)
+            {
+                var problem = Handout.Problem(w);
+                if (problem != null)
+                    problems.Add(w.Gun + ": " + problem);
+            }
+            run.Check("every weapon loads", weapons.Count > 0 && problems.Count == 0,
+                weapons.Count + " weapon(s) " + string.Join("; ", problems.ToArray()));
+
+            run.Stage("the app and a Gun Game", 180);
+            yield return run.PressVendoButton(button);
+            modeChoice.Value = "gungame";
+            run.Check("START MATCH works", run.PressSetting(rowStart) && match != null);
+            for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
+            run.Check("the match runs after the countdown", match != null && match.Running);
+            var gun = (GunGame)Modes.Find("gungame");
+            for (int i = 0; i < 3; i++)
+            {
+                CountKill();
+                yield return run.WaitGame(0.5f);
+            }
+            run.Check("three kills promote", gun.Step == 1, "step " + gun.Step);
+            var board = Scoreboard.Panel;
+            run.Check("the scoreboard shows the match", board.CurrentText.Contains("Gun 2 / 16") &&
+                board.CurrentText.Contains("Kills  3"), board.CurrentText);
+            board.Show = "always";
+            yield return run.WaitGame(1f);
+            run.Check("the scoreboard is on the wrist", board.IsVisible, "hidden");
+            if (board.IsVisible)
+                yield return run.Picture("scoreboard", board.Transform.position - board.Transform.forward * 0.45f,
+                    board.Transform.position, 45f);
+            board.Show = "look";
+            match.Mode.OnDeath(match);
+            run.Check("a death demotes", gun.Step == 0, "step " + gun.Step);
+            match.Mode.OnRespawn(match);
+            yield return run.WaitGame(0.5f);
+            run.Check("END MATCH works", run.PressSetting(rowEnd) && match == null);
+
+            run.Stage("enemy respawning", 90);
+            numbers["enemiesPerSpawn"].Value = 2;
+            numbers["enemyRespawn"].Value = 1;
+            numbers["respawnDistance"].Value = 0;
+            numbers["removeBodies"].Value = 1;
+            modeChoice.Value = "ffa";
+            run.PressSetting(rowStart);
+            for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
+            yield return run.WaitGame(6f);
+            int spawns = 0;
+            foreach (var group in Enemies.Groups())
+                spawns++;
+            run.Check("the level has enemy spawns", spawns > 0, spawns + " spawn(s)");
+            run.Check("each spawn holds two enemies", Living() == spawns * 2, Living() + " living");
+            foreach (var group in Enemies.Groups())
+            {
+                var alive = group.Field("Alive").GetValue() as List<UnityEngine.Component>;
+                if (alive != null && alive.Count > 0)
+                {
+                    Footlong.Singleton<Footlong.AIManager>.I.DestroySosig((Footlong.Sosig)alive[0]);
+                    break;
+                }
+            }
+            yield return run.WaitGame(0.3f);
+            run.Check("one is gone", Living() == spawns * 2 - 1, Living() + " living");
+            for (int w = 0; w < 30 && Living() < spawns * 2; w++) yield return run.WaitGame(1f);
+            run.Check("it respawns", Living() == spawns * 2, Living() + " living");
+            run.PressSetting(rowEnd);
+            float restored = 0;
+            foreach (var group in Enemies.Groups())
+                restored = group.Field("Enemy").Field<float>("Respawn").Value;
+            run.Check("END MATCH puts the map's respawn time back", restored == 30f, restored + " s");
+            foreach (var key in new[] { "enemiesPerSpawn", "enemyRespawn", "respawnDistance", "removeBodies" })
+                numbers[key].Value = -1;
+
+            run.Stage("a Free For All", 60);
+            modeChoice.Value = "ffa";
+            run.PressSetting(rowStart);
+            for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
+            int target = match != null ? match.Number("killTarget") : 0;
+            for (int i = 0; i < target; i++)
+                CountKill();
+            run.Check("reaching the target wins and ends the match", target > 0 && match == null, "target " + target);
+            modeChoice.Value = MapDefault;
+
+            run.Stage("back to the Hub", 180);
+            yield return run.Guard("returning", run.ReturnToHub());
+            yield return run.WaitGame(1f);
+            run.Check("the app is gone outside the map", current == null);
+        }
+    }
+}

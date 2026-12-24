@@ -1,0 +1,62 @@
+# GRatta's GameModes
+
+**Beta (0.1.0):** expect bugs, and things may change between versions.
+
+Free For All and Gun Game for any RETUBED map, and a base for your own modes. Needs TubeKit.
+
+## Players
+In a supported map, press **GAME MODES** on the VendO, pick a mode, press **START MATCH**.
+Every tweak is on the same screen. `-1` or `Map` leaves it to the map.
+
+## Wrist scoreboard
+Needs the Configurable Wrist Menus mod. Look at your left wrist during a match, with that hand empty.
+Set it up under **Scoreboard** in the wrist menu's MODS tab.
+
+## Map makers: no code
+1. Put a file named `yourmap.gamemodes.json` in your mod's plugin folder:
+
+        { "level": "YourLevelName" }
+
+2. That is all. The game log says `GameModes: in level 'X'` when a level loads: `X` is the name to use.
+3. Your map provides the enemies (its own enemy spawns, respawning). GameModes counts your kills.
+
+Every key you can set is shown in `example.gamemodes.json.txt`.
+Your map does not depend on GameModes: without it, the file is ignored.
+
+## Enemy respawning
+During a match you (or the map file) can set the respawn time, enemies per spawn point, how close you
+can stand before a respawn is held back (TubeKit's default is 15 m), and when bodies are removed.
+This works on the enemy spawns of TubeKit levels. END MATCH restores the map's own values.
+
+## Modders: add a mode
+Your project must reference `GameModes.dll` (a normal C# project; TubeKit's own build cannot add references), then:
+
+```csharp
+using BepInEx;
+using Gratta.GameModes;
+
+[BepInPlugin("you.headhunt", "Head Hunt", "1.0.0")]
+[BepInDependency("gratta.gamemodes")]
+public class HeadHunt : BaseUnityPlugin
+{
+    void Awake() { Modes.Register(new Mode()); }
+
+    class Mode : GameMode
+    {
+        public override string Id => "hunt";
+        public override string Name => "Hunt";
+        public override void Declare(OptionList o) => o.Number("huntTarget", "Hunt: kills", 10, 100);
+        public override void OnStart(Match m) => m.GiveWeapon(m.Weapons()[0]);
+        public override void OnKill(Match m)
+        {
+            if (m.Kills >= m.Number("huntTarget")) m.Win("hunt complete");
+        }
+    }
+}
+```
+
+Override `Status(match)` to put your mode's progress on the scoreboard.
+
+Callbacks: `OnStart`, `OnKill`, `OnDeath`, `OnRespawn`, `OnEnd`.
+On `Match`: `Kills`, `Deaths`, `Number`, `Switch`, `MapData`, `Weapons`, `Loadout`, `GiveWeapon`,
+`KillSound`, `UpSound`, `DownSound`, `Log`, `Win`.
