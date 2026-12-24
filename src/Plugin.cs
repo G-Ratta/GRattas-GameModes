@@ -35,6 +35,9 @@ namespace Gratta.GameModes
         readonly OptionList options = new OptionList();
         readonly Dictionary<string, ConfigEntry<int>> numbers = new Dictionary<string, ConfigEntry<int>>();
         readonly Dictionary<string, ConfigEntry<string>> switches = new Dictionary<string, ConfigEntry<string>>();
+        readonly List<OptionList.Option> commonOptions = new List<OptionList.Option>();
+        readonly List<OptionList.Option> enemyOptions = new List<OptionList.Option>();
+        readonly Dictionary<GameMode, List<OptionList.Option>> modeOptions = new Dictionary<GameMode, List<OptionList.Option>>();
         ConfigEntry<string> modeChoice, weaponOverride;
         ConfigEntry<bool> anyMap;
 
@@ -75,14 +78,16 @@ namespace Gratta.GameModes
             try
             {
                 Modes.Closed = true;
-                ReadMaps();
-                Enemies.Setup();
-                BuildApp();
-                Scoreboard.Setup();
-                StartCoroutine(Watch());
+                // the suite first: whatever else fails below, the tests still run and say why
 #if !RELEASE
                 AddSelfTests();
 #endif
+                ReadMaps();
+                Enemies.Setup();
+                BuildApp();
+                try { Scoreboard.Setup(); }
+                catch (Exception e) { Mod.Log.Warning("GameModes: the scoreboard is off: " + e.Message); }
+                StartCoroutine(Watch());
                 Info("GameModes ready: " + Modes.All.Count + " mode(s), " + maps.Count + " map file(s).");
             }
             catch (Exception e)
@@ -113,10 +118,16 @@ namespace Gratta.GameModes
 
         void BuildApp()
         {
-            foreach (var option in CommonOptions())
-                options.Items.Add(option);
+            commonOptions.AddRange(CommonOptions());
+            enemyOptions.AddRange(EnemyOptions());
+            options.Items.AddRange(commonOptions);
+            options.Items.AddRange(enemyOptions);
             foreach (var mode in Modes.All)
+            {
+                int before = options.Items.Count;
                 mode.Declare(options);
+                modeOptions[mode] = options.Items.GetRange(before, options.Items.Count - before);
+            }
 
             var ids = new List<string> { MapDefault };
             var names = new List<string> { "Map default" };
@@ -132,14 +143,40 @@ namespace Gratta.GameModes
                 "Show the app in levels that have no map file too.");
 
             page = Mod.Settings.AddPage("Game Modes", new SettingsPageOptions { OnWristMenu = false, Key = "GameModes" });
+            page.Label("MATCH");
             page.Choice(modeChoice, "Mode", ids, names);
             rowStart = page.Button("START MATCH", () => StartMatch());
             rowEnd = page.Button("END MATCH", () => EndMatch());
             rowStart.EnabledWhen = () => current != null;
             rowEnd.EnabledWhen = () => match != null;
+            page.Label("START MATCH begins a match; nothing starts on its own.");
+            page.Label("SETTINGS (-1 or Map = the map's own)");
+            AddOptionRows(commonOptions);
+            page.Label("ENEMIES");
+            AddOptionRows(enemyOptions);
+            foreach (var mode in Modes.All)
+            {
+                var list = modeOptions[mode];
+                if (list.Count == 0)
+                    continue;
+                page.Label(mode.Name.ToUpperInvariant());
+                AddOptionRows(list);
+            }
 
-            page.Label("Tweaks. -1 or 'Map' leaves it to the map.");
-            foreach (var option in options.Items)
+            button = Mod.Vendo.AddButton(new VendoButtonDefinition
+            {
+                Id = "GameModes",
+                Name = "GAME MODES",
+                Order = 10,
+                Color = new Color(0.86f, 0.42f, 0.16f),
+                AvailableWhen = () => current != null,
+                Press = VendoButtonAction.OpenSettings(page),
+            });
+        }
+
+        void AddOptionRows(List<OptionList.Option> list)
+        {
+            foreach (var option in list)
             {
                 if (option.IsSwitch)
                 {
@@ -157,16 +194,6 @@ namespace Gratta.GameModes
                     page.Slider(entry, option.Label);
                 }
             }
-
-            button = Mod.Vendo.AddButton(new VendoButtonDefinition
-            {
-                Id = "GameModes",
-                Name = "GAME MODES",
-                Order = 10,
-                Color = new Color(0.86f, 0.42f, 0.16f),
-                AvailableWhen = () => current != null,
-                Press = VendoButtonAction.OpenSettings(page),
-            });
         }
 
         static IEnumerable<OptionList.Option> CommonOptions()
@@ -181,11 +208,17 @@ namespace Gratta.GameModes
             common.Switch("leftHanded", "Gun in left hand", false);
             common.Switch("sounds", "Match sounds", true);
             common.Switch("haptics", "Match haptics", true);
-            common.Number("enemyRespawn", "Enemy respawn (seconds, 0 = never)", -1, 120);
-            common.Number("enemiesPerSpawn", "Enemies per spawn point", -1, 8);
-            common.Number("respawnDistance", "No respawn within (metres)", -1, 50);
-            common.Number("removeBodies", "Remove bodies after (seconds)", -1, 120);
             return common.Items;
+        }
+
+        static IEnumerable<OptionList.Option> EnemyOptions()
+        {
+            var enemies = new OptionList();
+            enemies.Number("enemyRespawn", "Enemy respawn (seconds, 0 = never)", -1, 120);
+            enemies.Number("enemiesPerSpawn", "Enemies per spawn point", -1, 8);
+            enemies.Number("respawnDistance", "No respawn within (metres)", -1, 50);
+            enemies.Number("removeBodies", "Remove bodies after (seconds)", -1, 120);
+            return enemies.Items;
         }
 
         /// <summary>The player's setting, else the map file's "options", else the default.</summary>

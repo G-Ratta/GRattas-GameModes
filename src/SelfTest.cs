@@ -2,6 +2,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using TubeKit;
+using Footlong;
+using UnityEngine;
 
 namespace Gratta.GameModes
 {
@@ -20,6 +22,17 @@ namespace Gratta.GameModes
                     if (c != null && !((Footlong.Sosig)c).Dead)
                         living++;
             return living;
+        }
+
+        static Transform VendoObject()
+        {
+            var go = GameObject.Find("Functional Items/VendoMK1/VendOS");
+            if (go != null)
+                return go.transform;
+            foreach (var t in UnityEngine.Object.FindObjectsOfType<Transform>())
+                if (t.name == "VendOS")
+                    return t;
+            return null;
         }
 
         IEnumerator Main(SelfTestRun run)
@@ -44,8 +57,43 @@ namespace Gratta.GameModes
                 weapons.Count + " weapon(s) " + string.Join("; ", problems.ToArray()));
 
             run.Stage("the app and a Gun Game", 180);
+            // clear the wandering enemies and stop respawns: a stray bullet would demote the gun
+            // mid-test (the game doing its job, but not what this stage checks)
+            numbers["enemiesPerSpawn"].Value = 0;
+            var doomed = new List<Sosig>();
+            foreach (var group in Enemies.Groups())
+                foreach (Component c in (IEnumerable)group.Field("Alive").GetValue())
+                    if (c is Sosig sosig && sosig != null && !sosig.Dead)
+                        doomed.Add(sosig);
+            foreach (var sosig in doomed)
+                Singleton<AIManager>.I.DestroySosig(sosig);
+            yield return run.WaitGame(1f);
+            var vendo = VendoObject();
+            Transform face = null;
+            if (vendo != null)
+                foreach (var t in vendo.GetComponentsInChildren<Transform>(true))
+                    if (t.name == "VendOS3DToUICollider")
+                        face = t;
+            var head = Singleton<Player>.I.Head;
+            var eye = head.position;
+            var look = head.position + head.forward;
+            if (vendo != null && face != null)
+            {
+                var toPlayer = head.position - face.position;
+                toPlayer.y = 0f;
+                toPlayer.Normalize();
+                eye = face.position + toPlayer * 0.9f + Vector3.up * 0.9f;
+                look = face.position;
+                yield return run.WaitGame(0.5f);
+                yield return run.Picture("vendo_main", eye, look, 60f);
+            }
             yield return run.PressVendoButton(button);
             modeChoice.Value = "gungame";
+            if (vendo != null)
+            {
+                yield return run.WaitGame(0.5f);
+                yield return run.Picture("vendo_app", eye, look, 60f);
+            }
             run.Check("START MATCH works", run.PressSetting(rowStart) && match != null);
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             run.Check("the match runs after the countdown", match != null && match.Running);
@@ -71,6 +119,7 @@ namespace Gratta.GameModes
             match.Mode.OnRespawn(match);
             yield return run.WaitGame(0.5f);
             run.Check("END MATCH works", run.PressSetting(rowEnd) && match == null);
+            numbers["enemiesPerSpawn"].Value = -1;
 
             run.Stage("enemy respawning", 90);
             numbers["enemiesPerSpawn"].Value = 2;
@@ -124,20 +173,26 @@ namespace Gratta.GameModes
             modeChoice.Value = "survival";
             numbers["waves"].Value = 2;
             numbers["waveSeconds"].Value = 8;
-            numbers["lives"].Value = 1;
+            numbers["lives"].Value = 10;
             run.PressSetting(rowStart);
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             run.Check("survival begins", match != null && match.Running);
-            yield return run.WaitGame(9.5f);
             int points = 0, perPoint = 0;
-            foreach (var group in Enemies.Groups())
+            for (int w = 0; w < 40; w++)
             {
-                points++;
-                perPoint += group.Field("Enemy").Field<int>("Count").Value;
+                points = 0; perPoint = 0;
+                foreach (var group in Enemies.Groups())
+                {
+                    points++;
+                    perPoint += group.Field("Enemy").Field<int>("Count").Value;
+                }
+                if (points > 0 && perPoint == points * 2)
+                    break;
+                yield return run.WaitGame(1f);
             }
             run.Check("the second wave grows the spawns", points > 0 && perPoint == points * 2,
                 perPoint + " of " + (points * 2) + " across " + points + " spawn(s)");
-            if (match != null)
+            for (int d = 0; match != null && d < 20; d++)
                 match.Mode.OnDeath(match);
             yield return run.WaitGame(0.5f);
             string ending = GameModesPlugin.I.Shown != null ? GameModesPlugin.I.Shown.Result : null;

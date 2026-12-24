@@ -1,7 +1,7 @@
 {
   "guid": "gratta.gamemodes",
   "name": "GRatta's GameModes",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "GRatta",
   "namespace": "GRatta",
   "description": "A game mode framework for RETUBED maps, with Free For All and Gun Game.",
