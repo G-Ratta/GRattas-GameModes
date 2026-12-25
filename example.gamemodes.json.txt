@@ -28,6 +28,10 @@
 
     // enemies during a match; -1 keeps what the level does
     "spawnInMatch": true,
+    "enemyMix": true,
+
+    // your own enemy types for the spawn points (empty = the built-in mix of combat sosigs)
+    "enemyProfiles": [],
     "enemyRespawn": -1,
     "enemiesPerSpawn": -1,
     "respawnDistance": -1,

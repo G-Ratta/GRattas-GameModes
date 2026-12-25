@@ -195,6 +195,20 @@ namespace Gratta.GameModes
             run.Check("the level has enemy spawns", spawns > 0, spawns + " spawn(s)");
             for (int w = 0; w < 20 && Living() < spawns * 2; w++) yield return run.WaitGame(1f);
             run.Check("the match spawns two enemies per spawn point", Living() == spawns * 2, Living() + " living");
+            var mixNames = Enemies.MixedNames;
+            var used = new List<string>();
+            foreach (var group in Enemies.Groups())
+            {
+                var profile = group.Field("Profile").GetValue() as UnityEngine.Object;
+                if (profile != null && !used.Contains(profile.name))
+                    used.Add(profile.name);
+            }
+            bool fromMix = used.Count > 0;
+            foreach (var name in used)
+                if (!mixNames.Contains(name))
+                    fromMix = false;
+            run.Check("the spawns mix enemy types", fromMix,
+                used.Count + " type(s) used: " + string.Join(", ", used.ToArray()));
             foreach (var group in Enemies.Groups())
             {
                 var alive = group.Field("Alive").GetValue() as List<UnityEngine.Component>;

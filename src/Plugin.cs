@@ -221,6 +221,7 @@ namespace Gratta.GameModes
         {
             var enemies = new OptionList();
             enemies.Switch("spawnInMatch", "Enemies only during a match", true);
+            enemies.Switch("enemyMix", "Mix enemy types", true);
             enemies.Number("enemyRespawn", "Enemy respawn (seconds, 0 = never)", -1, 120);
             enemies.Number("enemiesPerSpawn", "Enemies per spawn point", -1, 8);
             enemies.Number("respawnDistance", "No respawn within (metres)", -1, 50);

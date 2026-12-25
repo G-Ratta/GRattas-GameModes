@@ -18,6 +18,7 @@ namespace Gratta.GameModes
         {
             public float Respawn;
             public int Count, Applied;
+            public object Profile;
         }
 
         static readonly Dictionary<object, Original> originals = new Dictionary<object, Original>();
@@ -104,14 +105,15 @@ namespace Gratta.GameModes
 
             foreach (var group in Groups())
             {
-                var enemy = group.Field("Enemy");
                 Original original;
-                bool first = !originals.TryGetValue(enemy.GetValue(), out original);
+                bool first = !originals.TryGetValue(group.GetValue(), out original);
                 if (first)
                 {
-                    original = Capture(enemy);
-                    originals[enemy.GetValue()] = original;
+                    original = Capture(group);
+                    originals[group.GetValue()] = original;
                 }
+                MixProfile(match, group);
+                var enemy = group.Field("Enemy");
                 int wanted = count >= 0 ? count : original.Count;
                 if (wanted <= 0)
                 {
@@ -162,12 +164,11 @@ namespace Gratta.GameModes
                 return;
             foreach (var group in Groups())
             {
-                var enemy = group.Field("Enemy");
                 Original original;
-                if (!originals.TryGetValue(enemy.GetValue(), out original))
+                if (!originals.TryGetValue(group.GetValue(), out original))
                 {
-                    original = Capture(enemy);
-                    originals[enemy.GetValue()] = original;
+                    original = Capture(group);
+                    originals[group.GetValue()] = original;
                 }
                 HoldGroup(group);
             }
@@ -292,13 +293,13 @@ namespace Gratta.GameModes
             int option = match.Number("enemiesPerSpawn");
             foreach (var group in Groups())
             {
-                var enemy = group.Field("Enemy");
                 int wanted = option;
                 if (wanted < 0)
                 {
                     Original original;
-                    wanted = originals.TryGetValue(enemy.GetValue(), out original) ? original.Count : 0;
+                    wanted = originals.TryGetValue(group.GetValue(), out original) ? original.Count : 0;
                 }
+                MixProfile(match, group);
                 var due = group.Field<List<float>>("Due").Value;
                 int standing = Standing(group) + due.Count;
                 for (int i = standing; i < wanted; i++)
@@ -307,13 +308,15 @@ namespace Gratta.GameModes
         }
 
 
-        static Original Capture(Traverse enemy)
+        static Original Capture(Traverse group)
         {
+            var enemy = group.Field("Enemy");
             return new Original
             {
                 Respawn = enemy.Field<float>("Respawn").Value,
                 Count = enemy.Field<int>("Count").Value,
                 Applied = enemy.Field<int>("Count").Value,
+                Profile = group.Field("Profile").GetValue(),
             };
         }
 
@@ -321,13 +324,104 @@ namespace Gratta.GameModes
         {
             foreach (var pair in originals)
             {
-                var enemy = Traverse.Create(pair.Key);
+                var group = Traverse.Create(pair.Key);
+                var enemy = group.Field("Enemy");
                 enemy.Field<float>("Respawn").Value = pair.Value.Respawn;
                 enemy.Field<int>("Count").Value = pair.Value.Count;
+                group.Field("Profile").SetValue(pair.Value.Profile);
             }
             originals.Clear();
             bodies.Clear();
+            mix = null;
+            mixFor = null;
             distance = TubeKitDistance;
+        }
+
+        // a built-in mix of the game's combat sosigs: each spawn point picks one at random when a
+        // match starts, and again whenever its wave is wiped out
+        static readonly string[] DefaultMix =
+        {
+            "SProfile_AlertResponse_Officer",
+            "SProfile_AlertResponse_Rifler",
+            "SProfile_AlertResponse_Medic",
+            "SProfile_AlertResponse_Scout",
+            "SProfile_SoSecGuard_T1",
+            "SProfile_Greydog_Fast",
+        };
+
+        static Type enemiesGameType;
+        static List<object> mix;
+        static string mixFor;
+
+        /// <summary>For the self-test: the names of the enemy types being mixed in.</summary>
+        internal static List<string> MixedNames
+        {
+            get
+            {
+                var names = new List<string>();
+                if (mix != null)
+                    foreach (var profile in mix)
+                    {
+                        var asset = profile as UnityEngine.Object;
+                        if (asset != null)
+                            names.Add(asset.name);
+                    }
+                return names;
+            }
+        }
+
+        static List<object> Mix(Match match)
+        {
+            if (mix != null && mixFor == match.Map.Level)
+                return mix;
+            mixFor = match.Map.Level;
+            mix = new List<object>();
+            if (enemiesGameType == null)
+                enemiesGameType = AccessTools.TypeByName("TubeKit.Backend.EnemiesGame");
+            var find = enemiesGameType != null
+                ? AccessTools.Method(enemiesGameType, "Profile", new[] { typeof(string) })
+                : null;
+            if (find == null)
+                return mix;
+            var ids = new List<string>();
+            var list = match.Map.Data["enemyProfiles"] as Newtonsoft.Json.Linq.JArray;
+            if (list != null && list.Count > 0)
+                foreach (var id in list)
+                    ids.Add((string)id);
+            else
+                ids.AddRange(DefaultMix);
+            foreach (var id in ids)
+            {
+                var url = id.StartsWith("extref://", StringComparison.OrdinalIgnoreCase)
+                    ? id
+                    : "extref://footlong.base/SosigProfile/" + id;
+                try
+                {
+                    var asset = find.Invoke(null, new object[] { url });
+                    if (asset != null)
+                        mix.Add(asset);
+                    else
+                        GameModesPlugin.Warn("GameModes: the game has no enemy profile '" + id + "'.");
+                }
+                catch (Exception e)
+                {
+                    GameModesPlugin.Warn("GameModes: enemy profile '" + id + "': " + e.Message);
+                }
+            }
+            return mix;
+        }
+
+        /// <summary>Picks this spawn point's enemy type: a fresh one when its wave is wiped out.</summary>
+        static void MixProfile(Match match, Traverse group)
+        {
+            if (!match.Switch("enemyMix"))
+                return;
+            var pool = Mix(match);
+            if (pool.Count == 0)
+                return;
+            if (group.Field("Profile").GetValue() != null && Standing(group) > 0)
+                return;   // its wave still stands: keep the type
+            group.Field("Profile").SetValue(pool[UnityEngine.Random.Range(0, pool.Count)]);
         }
     }
 }
