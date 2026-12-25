@@ -97,10 +97,11 @@ namespace Gratta.GameModes
             }
             run.Check("the button opens the GameModes app", run.VendoCurrentApp() == "GameModes",
                 "the VendO shows '" + (run.VendoCurrentApp() ?? "nothing") + "'");
-            VendoApp.OpenPage();
-            yield return run.WaitGame(0.8f);
-            run.Check("SETTINGS shows the tweaks page", run.VendoCurrentApp() == "ConfiguR",
-                "the VendO shows '" + (run.VendoCurrentApp() ?? "nothing") + "'");
+            VendoApp.ShowTweaks(true);
+            yield return run.WaitGame(0.5f);
+            run.Check("the app shows its settings", VendoApp.TweaksOpen, "the settings are not up");
+            if (vendo != null)
+                yield return run.Picture("vendo_tweaks", eye, look, 60f);
             if (vendo != null)
             {
                 var es = UnityEngine.EventSystems.EventSystem.current;
@@ -125,14 +126,17 @@ namespace Gratta.GameModes
                         "] kept [" + string.Join(" ", kept.ToArray()) + "]");
                 }
             }
-            var countdownRow = optionRows["countdown"];
-            bool moved = run.SetSetting(countdownRow, "5");
-            yield return run.WaitGame(1.5f);
-            string shown = run.SettingShown(countdownRow);
-            run.Check("a slider keeps the value it was set to", moved && numbers["countdown"].Value == 5 && shown == "5",
-                "set=" + moved + ", entry=" + numbers["countdown"].Value + ", shows '" + shown + "'");
-            numbers["countdown"].Value = -1;
-            run.Check("START MATCH works", run.PressSetting(rowStart) && match != null);
+            int before = numbers["countdown"].Value;
+            VendoApp.Step("countdown", 1);
+            run.Check("a setting steps up in the app", numbers["countdown"].Value != before,
+                "was " + before + ", now " + numbers["countdown"].Value);
+            VendoApp.Step("countdown", -1);
+            run.Check("and steps back down", numbers["countdown"].Value == before,
+                "was " + before + ", now " + numbers["countdown"].Value);
+            VendoApp.ShowTweaks(false);
+            yield return run.WaitGame(0.3f);
+            GameModesPlugin.I.StartMatch();
+            run.Check("START MATCH works", match != null);
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             run.Check("the match runs after the countdown", match != null && match.Running);
             var gun = (GunGame)Modes.Find("gungame");
@@ -156,8 +160,21 @@ namespace Gratta.GameModes
             run.Check("a death demotes", gun.Step == 0, "step " + gun.Step);
             match.Mode.OnRespawn(match);
             yield return run.WaitGame(0.5f);
-            run.Check("END MATCH works", run.PressSetting(rowEnd) && match == null);
+            GameModesPlugin.I.EndMatch();
+            run.Check("END MATCH works", match == null);
             numbers["enemiesPerSpawn"].Value = -1;
+            // the old page stays as the fallback when the screen cannot be built
+            VendoApp.OpenPage();
+            yield return run.WaitGame(0.8f);
+            run.Check("the config page still opens as the fallback", run.VendoCurrentApp() == "ConfiguR",
+                "the VendO shows '" + (run.VendoCurrentApp() ?? "nothing") + "'");
+            var countdownRow = optionRows["countdown"];
+            bool moved = run.SetSetting(countdownRow, "5");
+            yield return run.WaitGame(1.5f);
+            string shown = run.SettingShown(countdownRow);
+            run.Check("a config page slider keeps its value", moved && numbers["countdown"].Value == 5 && shown == "5",
+                "set=" + moved + ", entry=" + numbers["countdown"].Value + ", shows '" + shown + "'");
+            numbers["countdown"].Value = -1;
             if (vendo != null)
             {
                 var vendos = vendo.GetComponentInChildren<Footlong.VendOS.VendOS>(true);
@@ -189,7 +206,7 @@ namespace Gratta.GameModes
             numbers["respawnDistance"].Value = 0;
             numbers["removeBodies"].Value = 1;
             modeChoice.Value = "ffa";
-            run.PressSetting(rowStart);
+            GameModesPlugin.I.StartMatch();
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             yield return run.WaitGame(6f);
             int spawns = 0;
@@ -225,7 +242,7 @@ namespace Gratta.GameModes
             run.Check("one is gone", Living() == spawns * 2 - 1, Living() + " living");
             for (int w = 0; w < 30 && Living() < spawns * 2; w++) yield return run.WaitGame(1f);
             run.Check("it respawns", Living() == spawns * 2, Living() + " living");
-            run.PressSetting(rowEnd);
+            GameModesPlugin.I.EndMatch();
             float restored = 0;
             foreach (var group in Enemies.Groups())
                 restored = group.Field("Enemy").Field<float>("Respawn").Value;
@@ -238,7 +255,7 @@ namespace Gratta.GameModes
 
             run.Stage("a Free For All", 60);
             modeChoice.Value = "ffa";
-            run.PressSetting(rowStart);
+            GameModesPlugin.I.StartMatch();
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             int sideA = 0, sideB = 0;
             foreach (var group in Enemies.Groups())
@@ -269,7 +286,7 @@ namespace Gratta.GameModes
             numbers["waves"].Value = 2;
             numbers["waveSeconds"].Value = 8;
             numbers["lives"].Value = 10;
-            run.PressSetting(rowStart);
+            GameModesPlugin.I.StartMatch();
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             run.Check("survival begins", match != null && match.Running);
             int points = 0, perPoint = 0;

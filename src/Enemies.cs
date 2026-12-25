@@ -349,7 +349,6 @@ namespace Gratta.GameModes
             "SProfile_AlertResponse_Medic",
             "SProfile_AlertResponse_Scout",
             "SProfile_SoSecGuard_T1",
-            "SProfile_Greydog_Fast",
         };
 
         static Type enemiesGameType;

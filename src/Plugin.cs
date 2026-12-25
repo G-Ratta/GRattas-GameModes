@@ -53,7 +53,38 @@ namespace Gratta.GameModes
         /// <summary>The match on the scoreboard: the one playing, else the one that just ended.</summary>
         internal Match Shown { get { return match ?? last; } }
         internal bool Playing { get { return match != null; } }
+        internal const string MapName = MapDefault;
         internal SettingsPage Page { get { return page; } }
+
+        /// <summary>The settings the app shows: a group title, then its options, in order.</summary>
+        internal IEnumerable<KeyValuePair<string, List<OptionList.Option>>> OptionGroups()
+        {
+            yield return new KeyValuePair<string, List<OptionList.Option>>("SETTINGS", commonOptions);
+            yield return new KeyValuePair<string, List<OptionList.Option>>("ENEMIES", enemyOptions);
+            foreach (var mode in Modes.All)
+            {
+                var list = modeOptions[mode];
+                if (list.Count > 0)
+                    yield return new KeyValuePair<string, List<OptionList.Option>>(mode.Name.ToUpperInvariant(), list);
+            }
+        }
+
+        internal ConfigEntry<int> Number(string key)
+        {
+            ConfigEntry<int> entry;
+            return numbers.TryGetValue(key, out entry) ? entry : null;
+        }
+
+        internal ConfigEntry<string> Switch(string key)
+        {
+            ConfigEntry<string> entry;
+            return switches.TryGetValue(key, out entry) ? entry : null;
+        }
+
+        internal OptionList.Option OptionOf(string key)
+        {
+            return options.Items.Find(o => o.Key == key);
+        }
         /// <summary>True when the map (or the player) wants the enemies held until a match runs.</summary>
         internal bool MatchOnlyEnemies { get { return current != null && Resolve(current, "spawnInMatch") != 0; } }
         internal string ChosenMode { get { return modeChoice.Value; } }

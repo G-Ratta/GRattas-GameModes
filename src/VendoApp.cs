@@ -1,6 +1,6 @@
-// The GAME MODES app screen: our own vendo app, opened by the GAME MODES tile instead of the
-// ConfiguR page. The page stays as the full settings list, reached from this screen's SETTINGS
-// button (and as the fallback when the screen cannot be built).
+// The GAME MODES app screen: our own vendo app, opened by the GAME MODES tile. It holds the modes,
+// START/END and every tweak, stepped with - and + buttons instead of ConfiguR's sliders. The
+// ConfiguR page stays as the fallback when the screen cannot be built.
 using System;
 using System.Collections.Generic;
 using Footlong.VendOS;
@@ -18,16 +18,78 @@ namespace Gratta.GameModes
         static readonly Color Plain = new Color(0.17f, 0.19f, 0.25f);
         static readonly Color Dim = new Color(0.12f, 0.13f, 0.17f);
 
+        const int RowsPerPage = 6;
+
         static VendoApp instance;
         static VendoButtonPress lastPress;
 
         internal App App;
         readonly Dictionary<string, Image> modeTint = new Dictionary<string, Image>();
-        TextMeshProUGUI status;
+        readonly List<Row> rows = new List<Row>();
+        TMP_FontAsset font;
+        Transform mainPanel, tweaksPanel;
+        TextMeshProUGUI status, pageText;
         Button end;
         Image endImage;
+        bool tweaksOpen;
+        int page;
+
+        sealed class Row
+        {
+            public string Key;                  // null for a heading
+            public GameObject Object;
+            public TextMeshProUGUI Value;
+        }
 
         public static void Forget() { instance = null; }
+
+        internal static bool TweaksOpen { get { return instance != null && instance.tweaksOpen; } }
+
+        internal static void ShowTweaks(bool open)
+        {
+            if (instance != null)
+                instance.SetTweaks(open);
+        }
+
+        /// <summary>Steps a setting, as the app's - and + buttons do. Numbers wrap at the ends of
+        /// their range through "Map"; a switch cycles Map, On, Off.</summary>
+        internal static void Step(string key, int delta)
+        {
+            var plugin = GameModesPlugin.I;
+            var entry = plugin.Number(key);
+            if (entry != null)
+            {
+                var option = plugin.OptionOf(key);
+                int max = option != null ? option.Max : entry.Value + 1;
+                int value = entry.Value + delta;
+                if (value < -1)
+                    value = max;
+                else if (value > max)
+                    value = -1;
+                entry.Value = value;
+                return;
+            }
+            var flag = plugin.Switch(key);
+            if (flag != null)
+            {
+                int state = flag.Value == "on" ? 1 : flag.Value == "off" ? 2 : 0;
+                state = (state + 1) % 3;
+                flag.Value = state == 0 ? GameModesPlugin.MapName : state == 1 ? "on" : "off";
+            }
+        }
+
+        /// <summary>What a setting shows: "Map" for the map's own, else the number or the switch.</summary>
+        internal static string Shown(string key)
+        {
+            var plugin = GameModesPlugin.I;
+            var entry = plugin.Number(key);
+            if (entry != null)
+                return entry.Value < 0 ? "Map" : entry.Value.ToString();
+            var flag = plugin.Switch(key);
+            if (flag != null)
+                return flag.Value == "on" ? "On" : flag.Value == "off" ? "Off" : "Map";
+            return "";
+        }
 
         /// <summary>The GAME MODES button: opens our screen; the settings page when it cannot.</summary>
         public static void Press(VendoButtonPress press)
@@ -46,7 +108,7 @@ namespace Gratta.GameModes
             OpenPage();
         }
 
-        /// <summary>The SETTINGS button, and the fallback: the ConfiguR page with every tweak.</summary>
+        /// <summary>The fallback, when the screen cannot be built: the ConfiguR page with every tweak.</summary>
         public static void OpenPage()
         {
             try
@@ -119,8 +181,7 @@ namespace Gratta.GameModes
                     AccessTools.Field(typeof(App), "_appIcon").GetValue(tubeKitApp));
             Traverse.Create(app).Property("VendOS").SetValue(vendos);
             Register(vendos, app);
-            // the game's UI pointer follows the app's own raycaster list: without this the hand's
-            // beam has nothing to point at over this screen and disappears
+            // the game's UI pointer follows the app's own raycaster list
             var kept = AccessTools.Field(typeof(App), "_raycasters").GetValue(app) as System.Collections.IList;
             if (kept != null)
                 foreach (var raycaster in go.GetComponents<UnityEngine.EventSystems.BaseRaycaster>())
@@ -152,40 +213,124 @@ namespace Gratta.GameModes
 
         void BuildUi(VendOS vendos)
         {
-            var rect = (RectTransform)App.transform;
-            float width = rect.rect.width > 1f ? rect.rect.width : 512f;
-            var font = Font(vendos);
-
-            Background();
-            Label(font, "GAME MODES", 18f, -10f, 300f, 36f, 26f, Accent);
-            Button(font, "HOME", width - 98f, -14f, 80f, 26f, Plain, () => vendos.NavigateHome());
+            font = Font(vendos);
+            mainPanel = Panel("main");
+            Background(mainPanel);
+            Label(font, "GAME MODES", 18f, -10f, 300f, 36f, 26f, Accent, mainPanel);
+            Button(font, mainPanel, "HOME", 512f - 98f, -14f, 80f, 26f, Plain, () => vendos.NavigateHome());
 
             // a button per registered mode, so another mod's mode shows up by itself
             var modes = Modes.All;
             float gap = 8f;
-            float modeWidth = (width - 32f - gap * (modes.Count - 1)) / Mathf.Max(1, modes.Count);
+            float modeWidth = (512f - 32f - gap * (modes.Count - 1)) / Mathf.Max(1, modes.Count);
             for (int i = 0; i < modes.Count; i++)
             {
                 var mode = modes[i];
-                modeTint[mode.Id] = Button(font, mode.Name.ToUpperInvariant(), 16f + i * (modeWidth + gap), -56f,
-                    modeWidth, 34f, Plain, () => GameModesPlugin.I.ChooseMode(mode.Id));
+                modeTint[mode.Id] = Button(font, mainPanel, mode.Name.ToUpperInvariant(),
+                    16f + i * (modeWidth + gap), -56f, modeWidth, 34f, Plain,
+                    () => GameModesPlugin.I.ChooseMode(mode.Id));
             }
 
-            Button(font, "START MATCH", 16f, -100f, 240f, 38f, Accent, () => GameModesPlugin.I.StartMatch());
-            endImage = Button(font, "END MATCH", 264f, -100f, 130f, 38f, Plain, () => GameModesPlugin.I.EndMatch());
+            Button(font, mainPanel, "START MATCH", 16f, -100f, 240f, 38f, Accent,
+                () => GameModesPlugin.I.StartMatch());
+            endImage = Button(font, mainPanel, "END MATCH", 264f, -100f, 130f, 38f, Plain,
+                () => GameModesPlugin.I.EndMatch());
             end = endImage.GetComponent<Button>();
-            Button(font, "SETTINGS", 402f, -100f, 94f, 38f, Plain, OpenPage);
+            Button(font, mainPanel, "SETTINGS", 402f, -100f, 94f, 38f, Plain, () => SetTweaks(true));
 
-            status = Label(font, "", 18f, -146f, width - 36f, 56f, 15f, new Color(0.85f, 0.87f, 0.92f));
-            Label(font, "The map's own enemies do the fighting.", 18f, -206f, width - 36f, 20f, 12f,
-                new Color(0.6f, 0.63f, 0.7f));
+            status = Label(font, "", 18f, -146f, 476f, 56f, 15f, new Color(0.85f, 0.87f, 0.92f), mainPanel);
+            Label(font, "The map's own enemies do the fighting.", 18f, -206f, 476f, 20f, 12f,
+                new Color(0.6f, 0.63f, 0.7f), mainPanel);
+
+            BuildTweaks(vendos);
         }
 
-        void Background()
+        void BuildTweaks(VendOS vendos)
+        {
+            tweaksPanel = Panel("settings");
+            Background(tweaksPanel);
+            Label(font, "SETTINGS", 18f, -10f, 300f, 30f, 22f, Accent, tweaksPanel);
+            Button(font, tweaksPanel, "BACK", 512f - 98f, -14f, 80f, 26f, Plain, () => SetTweaks(false));
+            foreach (var group in GameModesPlugin.I.OptionGroups())
+            {
+                AddRow(null, group.Key, false, 0);
+                foreach (var option in group.Value)
+                    AddRow(option.Key, option.Label, option.IsSwitch, option.Max);
+            }
+            Button(font, tweaksPanel, "<", 16f, -204f, 40f, 24f, Plain, () => ShowPage(page - 1));
+            pageText = Label(font, "", 100f, -204f, 90f, 24f, 14f, Color.white, tweaksPanel,
+                TextAlignmentOptions.Center);
+            Button(font, tweaksPanel, ">", 160f, -204f, 40f, 24f, Plain, () => ShowPage(page + 1));
+            ShowPage(0);
+            tweaksPanel.gameObject.SetActive(false);
+        }
+
+        void AddRow(string key, string label, bool isSwitch, int max)
+        {
+            var rowGO = new GameObject("row", typeof(RectTransform));
+            var rect = (RectTransform)rowGO.transform;
+            rect.SetParent(tweaksPanel, false);
+            rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(0f, -44f - rows.Count % RowsPerPage * 26f);
+            rect.sizeDelta = new Vector2(512f, 25f);
+            var row = new Row { Key = key, Object = rowGO };
+            if (key == null)
+            {
+                Label(font, label, 16f, -1f, 420f, 24f, 15f, Accent, rect);
+            }
+            else if (isSwitch)
+            {
+                Label(font, label, 16f, 1f, 250f, 20f, 13f, new Color(0.85f, 0.87f, 0.92f), rect);
+                var state = Button(font, rect, "", 330f, 1f, 166f, 23f, Plain, () => Step(key, 1));
+                row.Value = state.GetComponentInChildren<TextMeshProUGUI>();
+            }
+            else
+            {
+                Label(font, label, 16f, 1f, 214f, 20f, 13f, new Color(0.85f, 0.87f, 0.92f), rect);
+                row.Value = Label(font, "", 234f, 1f, 80f, 20f, 13f, Color.white, rect, TextAlignmentOptions.Right);
+                Button(font, rect, "-", 322f, 1f, 32f, 23f, Plain, () => Step(key, -1));
+                Button(font, rect, "+", 358f, 1f, 32f, 23f, Plain, () => Step(key, 1));
+            }
+            rows.Add(row);
+        }
+
+        void ShowPage(int wanted)
+        {
+            int pages = Mathf.Max(1, (rows.Count + RowsPerPage - 1) / RowsPerPage);
+            page = (wanted % pages + pages) % pages;
+            for (int i = 0; i < rows.Count; i++)
+                rows[i].Object.SetActive(i / RowsPerPage == page);
+            if (pageText != null)
+                pageText.text = (page + 1) + " / " + pages;
+        }
+
+        void SetTweaks(bool open)
+        {
+            tweaksOpen = open;
+            if (mainPanel != null)
+                mainPanel.gameObject.SetActive(!open);
+            if (tweaksPanel != null)
+                tweaksPanel.gameObject.SetActive(open);
+        }
+
+        Transform Panel(string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rect = (RectTransform)go.transform;
+            rect.SetParent(App.transform, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            return go.transform;
+        }
+
+        void Background(Transform parent)
         {
             var go = new GameObject("background", typeof(RectTransform), typeof(Image));
             var rect = (RectTransform)go.transform;
-            rect.SetParent(App.transform, false);
+            rect.SetParent(parent, false);
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.offsetMin = Vector2.zero;
@@ -193,11 +338,12 @@ namespace Gratta.GameModes
             go.GetComponent<Image>().color = new Color(0.05f, 0.06f, 0.09f, 0.97f);
         }
 
-        Image Button(TMP_FontAsset font, string label, float x, float y, float width, float height, Color color, Action onClick)
+        Image Button(TMP_FontAsset font, Transform parent, string label, float x, float y, float width, float height,
+            Color color, Action onClick)
         {
-            var go = new GameObject(label, typeof(RectTransform), typeof(Image), typeof(Button));
+            var go = new GameObject(label.Length > 0 ? label : "button", typeof(RectTransform), typeof(Image), typeof(Button));
             var rect = (RectTransform)go.transform;
-            rect.SetParent(App.transform, false);
+            rect.SetParent(parent, false);
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
             rect.anchoredPosition = new Vector2(x, y);
@@ -211,7 +357,8 @@ namespace Gratta.GameModes
                 try { onClick(); }
                 catch (Exception e) { GameModesPlugin.Warn("GameModes: " + e.Message); }
             });
-            Label(font, label, 0f, 0f, width, height, 17f, Color.white, rect, TextAlignmentOptions.Center);
+            if (label.Length > 0)
+                Label(font, label, 0f, 0f, width, height, 15f, Color.white, rect, TextAlignmentOptions.Center);
             return image;
         }
 
@@ -225,7 +372,7 @@ namespace Gratta.GameModes
         }
 
         TextMeshProUGUI Label(TMP_FontAsset font, string text, float x, float y, float width, float height, float size,
-            Color color, RectTransform parent = null, TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
+            Color color, Transform parent, TextAlignmentOptions align = TextAlignmentOptions.TopLeft)
         {
             var go = new GameObject("label", typeof(RectTransform), typeof(TextMeshProUGUI));
             var rect = (RectTransform)go.transform;
@@ -257,6 +404,12 @@ namespace Gratta.GameModes
                 end.interactable = plugin.Playing;
                 endImage.color = plugin.Playing ? Plain : Dim;
             }
+            if (tweaksOpen)
+                foreach (var row in rows)
+                {
+                    if (row.Key != null && row.Value != null && row.Object.activeSelf)
+                        row.Value.text = Shown(row.Key);
+                }
             if (status == null)
                 return;
             var match = plugin.Shown;
