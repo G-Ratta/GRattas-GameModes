@@ -15,6 +15,7 @@ namespace Gratta.GameModes
         {
             options.Number("killTarget", "FFA: kills to win", 25, 200);
             options.Number("deathPenalty", "FFA: kills lost on death", 0, 10);
+            options.Switch("ffaFactions", "FFA: sosigs fight each other", true);
         }
 
         public override string Status(Match match)
@@ -25,6 +26,8 @@ namespace Gratta.GameModes
         public override void OnStart(Match match)
         {
             score = 0;
+            if (match.Switch("ffaFactions"))
+                Enemies.SplitTeams(new[] { "hostile", "infected" });
             match.Log("first to " + match.Number("killTarget") + " kills wins.");
             Arm(match);
         }

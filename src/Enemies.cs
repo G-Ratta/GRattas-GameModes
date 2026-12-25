@@ -19,6 +19,7 @@ namespace Gratta.GameModes
             public float Respawn;
             public int Count, Applied;
             public object Profile;
+            public string Team;
         }
 
         static readonly Dictionary<object, Original> originals = new Dictionary<object, Original>();
@@ -317,6 +318,7 @@ namespace Gratta.GameModes
                 Count = enemy.Field<int>("Count").Value,
                 Applied = enemy.Field<int>("Count").Value,
                 Profile = group.Field("Profile").GetValue(),
+                Team = enemy.Field<string>("Team").Value,
             };
         }
 
@@ -328,6 +330,7 @@ namespace Gratta.GameModes
                 var enemy = group.Field("Enemy");
                 enemy.Field<float>("Respawn").Value = pair.Value.Respawn;
                 enemy.Field<int>("Count").Value = pair.Value.Count;
+                enemy.Field<string>("Team").Value = pair.Value.Team;
                 group.Field("Profile").SetValue(pair.Value.Profile);
             }
             originals.Clear();
@@ -409,6 +412,27 @@ namespace Gratta.GameModes
                 }
             }
             return mix;
+        }
+
+        /// <summary>Splits the spawn points between teams, so the sosigs of one side fight the
+        /// other (and the player). The map's own teams come back when the match ends.</summary>
+        public static void SplitTeams(string[] teams)
+        {
+            if (unavailable || runType == null || teams == null || teams.Length == 0)
+                return;
+            int i = 0;
+            foreach (var group in Groups())
+            {
+                Original original;
+                if (!originals.TryGetValue(group.GetValue(), out original))
+                {
+                    original = Capture(group);
+                    originals[group.GetValue()] = original;
+                }
+                group.Field("Enemy").Field<string>("Team").Value = teams[i % teams.Length];
+                i++;
+            }
+            GameModesPlugin.Info("GameModes: the " + i + " spawn point(s) take " + teams.Length + " side(s) this match.");
         }
 
         /// <summary>Picks this spawn point's enemy type: a fresh one when its wave is wiped out.</summary>

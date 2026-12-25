@@ -1,6 +1,6 @@
 # GRatta's GameModes
 
-**Beta (0.2.5):** expect bugs, and things may change between versions.
+**Beta (0.2.6):** expect bugs, and things may change between versions.
 
 Free For All, Gun Game and Survival for any RETUBED map, and a base for your own modes. Needs TubeKit.
 
@@ -29,6 +29,9 @@ By default the map waits quietly: no enemies before a match, they walk in from t
 when a match starts, and the field clears when it ends. A match also fires the map's own spawn signals,
 so spawns a map gates behind level signals still come in. "Enemies only during a match" in SETTINGS
 turns this off, back to the map's own spawning.
+
+In **Free For All**, the spawn points split between two teams by default, so the sosigs fight each other
+as well as you - a three-way brawl. **FFA: sosigs fight each other** in SETTINGS turns it off.
 
 Each spawn point picks a random type from the game's combat sosigs when a match starts, and a new one
 when its wave is wiped out. A map file can name its own list with

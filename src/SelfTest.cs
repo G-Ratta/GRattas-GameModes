@@ -181,6 +181,9 @@ namespace Gratta.GameModes
             }
 
             run.Stage("enemy respawning", 90);
+            // one side only: this stage counts heads, and two factions shooting each other would
+            // change the count while it watches
+            switches["ffaFactions"].Value = "off";
             numbers["enemiesPerSpawn"].Value = 2;
             numbers["enemyRespawn"].Value = 1;
             numbers["respawnDistance"].Value = 0;
@@ -231,15 +234,31 @@ namespace Gratta.GameModes
             run.Check("ending a match clears the field", Living() == 0, Living() + " living");
             foreach (var key in new[] { "enemiesPerSpawn", "enemyRespawn", "respawnDistance", "removeBodies" })
                 numbers[key].Value = -1;
+            switches["ffaFactions"].Value = MapDefault;
 
             run.Stage("a Free For All", 60);
             modeChoice.Value = "ffa";
             run.PressSetting(rowStart);
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
+            int sideA = 0, sideB = 0;
+            foreach (var group in Enemies.Groups())
+            {
+                var team = group.Field("Enemy").Field<string>("Team").Value;
+                if (team == "hostile")
+                    sideA++;
+                else if (team == "infected")
+                    sideB++;
+            }
+            run.Check("the FFA spawn points take sides", sideA > 0 && sideB > 0, sideA + " hostile, " + sideB + " infected");
             int target = match != null ? match.Number("killTarget") : 0;
             for (int i = 0; i < target; i++)
                 CountKill();
             run.Check("reaching the target wins and ends the match", target > 0 && match == null, "target " + target);
+            int infected = 0;
+            foreach (var group in Enemies.Groups())
+                if (group.Field("Enemy").Field<string>("Team").Value == "infected")
+                    infected++;
+            run.Check("ending the match puts the spawn teams back", infected == 0, infected + " still infected");
             var record = Records.Text(GameModesPlugin.I.Shown);
             run.Check("the win is kept as a record", record != null && record.Contains("streak") && record.Contains("Fastest"),
                 record ?? "no record");

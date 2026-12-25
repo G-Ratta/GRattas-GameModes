@@ -17,6 +17,7 @@
     "haptics": true,
     "killTarget": 25,
     "deathPenalty": 0,
+    "ffaFactions": true,
     "killsPerPromotion": 3,
     "levelsLostOnDeath": 1,
     "randomOrder": false,
