@@ -39,7 +39,7 @@
     "removeBodies": -1
   },
 
-  // the Free For All starting gun (leave out for none)
+  // the starting gun for modes that hand one out (Survival); Free For All leaves the kit to you
   "loadout": "AK74",
 
   // the Gun Game order (leave out for the built-in 16 guns)

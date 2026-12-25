@@ -28,8 +28,7 @@ namespace Gratta.GameModes
             score = 0;
             if (match.Switch("ffaFactions"))
                 Enemies.SplitTeams(new[] { "hostile", "infected" });
-            match.Log("first to " + match.Number("killTarget") + " kills wins.");
-            Arm(match);
+            match.Log("first to " + match.Number("killTarget") + " kills wins - bring your own kit.");
         }
 
         public override void OnKill(Match match)
@@ -51,14 +50,6 @@ namespace Gratta.GameModes
             match.DownSound();
         }
 
-        public override void OnRespawn(Match match) { Arm(match); }
-
-        static void Arm(Match match)
-        {
-            var weapon = match.Loadout();
-            if (weapon != null)
-                match.GiveWeapon(weapon);
-        }
     }
 
     sealed class GunGame : GameMode
