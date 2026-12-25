@@ -41,6 +41,7 @@ namespace Gratta.GameModes
             run.Check("a map file was found", maps.Count > 0, "no *.gamemodes.json");
             yield return run.Guard("loading", run.LoadLevel("extref://gratta.nuketo/Scene/Nuketown"));
             yield return run.WaitGame(2.5f);
+            run.Check("the map waits quietly before a match", Living() == 0, Living() + " enem(ies) already out");
             if (!run.Check("the level is matched to its map file", current != null, "no match for the scene"))
                 yield break;
 
@@ -192,7 +193,8 @@ namespace Gratta.GameModes
             foreach (var group in Enemies.Groups())
                 spawns++;
             run.Check("the level has enemy spawns", spawns > 0, spawns + " spawn(s)");
-            run.Check("each spawn holds two enemies", Living() == spawns * 2, Living() + " living");
+            for (int w = 0; w < 20 && Living() < spawns * 2; w++) yield return run.WaitGame(1f);
+            run.Check("the match spawns two enemies per spawn point", Living() == spawns * 2, Living() + " living");
             foreach (var group in Enemies.Groups())
             {
                 var alive = group.Field("Alive").GetValue() as List<UnityEngine.Component>;
@@ -211,6 +213,8 @@ namespace Gratta.GameModes
             foreach (var group in Enemies.Groups())
                 restored = group.Field("Enemy").Field<float>("Respawn").Value;
             run.Check("END MATCH puts the map's respawn time back", restored == 30f, restored + " s");
+            for (int w = 0; w < 20 && Living() > 0; w++) yield return run.WaitGame(1f);
+            run.Check("ending a match clears the field", Living() == 0, Living() + " living");
             foreach (var key in new[] { "enemiesPerSpawn", "enemyRespawn", "respawnDistance", "removeBodies" })
                 numbers[key].Value = -1;
 

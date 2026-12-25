@@ -27,6 +27,7 @@
     "lives": 3,
 
     // enemies during a match; -1 keeps what the level does
+    "spawnInMatch": true,
     "enemyRespawn": -1,
     "enemiesPerSpawn": -1,
     "respawnDistance": -1,

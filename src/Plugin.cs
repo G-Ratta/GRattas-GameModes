@@ -54,6 +54,8 @@ namespace Gratta.GameModes
         internal Match Shown { get { return match ?? last; } }
         internal bool Playing { get { return match != null; } }
         internal SettingsPage Page { get { return page; } }
+        /// <summary>True when the map (or the player) wants the enemies held until a match runs.</summary>
+        internal bool MatchOnlyEnemies { get { return current != null && Resolve(current, "spawnInMatch") != 0; } }
         internal string ChosenMode { get { return modeChoice.Value; } }
         internal void ChooseMode(string id) { modeChoice.Value = id; }
         Coroutine starting;
@@ -218,6 +220,7 @@ namespace Gratta.GameModes
         static IEnumerable<OptionList.Option> EnemyOptions()
         {
             var enemies = new OptionList();
+            enemies.Switch("spawnInMatch", "Enemies only during a match", true);
             enemies.Number("enemyRespawn", "Enemy respawn (seconds, 0 = never)", -1, 120);
             enemies.Number("enemiesPerSpawn", "Enemies per spawn point", -1, 8);
             enemies.Number("respawnDistance", "No respawn within (metres)", -1, 50);
@@ -271,7 +274,7 @@ namespace Gratta.GameModes
         {
             var field = AccessTools.Field(typeof(FLSceneManager), "_currentScene");
             float endAt = 0f;
-            Match timed = null;
+            Match timed = null, spawned = null;
             while (true)
             {
                 yield return new WaitForSeconds(0.2f);
@@ -282,10 +285,25 @@ namespace Gratta.GameModes
                         EnterScene(scene);
 
                     if (match == null || !match.Running)
+                    {
+                        // no match (or the countdown): the map waits quietly, no enemies out
+                        if (MatchOnlyEnemies)
+                            Enemies.Hold();
                         continue;
+                    }
                     try { match.Mode.OnTick(match); }
                     catch (Exception e) { Mod.Log.Error("GameModes: " + match.Mode.Id + " tick: " + e); }
+                    if (match == null)
+                        continue;   // a mode can end its match while it ticks
                     Enemies.Tick(match);
+                    if (!ReferenceEquals(spawned, match))
+                    {
+                        // a round begins with its enemies walking in from the spawn points, and it
+                        // starts the map's own spawns even when they wait for a level signal
+                        spawned = match;
+                        Enemies.Wake();
+                        Enemies.SpawnNow(match);
+                    }
                     if (timed != match)
                     {
                         timed = match;

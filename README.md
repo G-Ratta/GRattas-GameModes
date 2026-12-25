@@ -1,6 +1,6 @@
 # GRatta's GameModes
 
-**Beta (0.2.3):** expect bugs, and things may change between versions.
+**Beta (0.2.4):** expect bugs, and things may change between versions.
 
 Free For All, Gun Game and Survival for any RETUBED map, and a base for your own modes. Needs TubeKit.
 
@@ -23,6 +23,12 @@ Set it up under **Scoreboard** in the wrist menu's MODS tab.
 
 Every key you can set is shown in `example.gamemodes.json.txt`.
 Your map does not depend on GameModes: without it, the file is ignored.
+
+## Enemies
+By default the map waits quietly: no enemies before a match, they walk in from the map's spawn points
+when a match starts, and the field clears when it ends. A match also fires the map's own spawn signals,
+so spawns a map gates behind level signals still come in. "Enemies only during a match" in SETTINGS
+turns this off, back to the map's own spawning.
 
 ## Enemy respawning
 During a match you (or the map file) can set the respawn time, enemies per spawn point, how close you
