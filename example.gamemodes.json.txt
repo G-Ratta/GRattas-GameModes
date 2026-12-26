@@ -22,9 +22,9 @@
     "levelsLostOnDeath": 1,
     "randomOrder": false,
 
-    // survival
-    "waves": 5,
-    "waveSeconds": 45,
+    // survival: rounds, the break between them, and lives
+    "rounds": 5,
+    "breakSeconds": 8,
     "lives": 3,
 
     // enemies during a match; -1 keeps what the level does

@@ -145,41 +145,81 @@ namespace Gratta.GameModes
 
     sealed class Survival : GameMode
     {
-        int wave, lives;
+        // the round's enemy types: simple officers first, then harder as the rounds go on
+        static readonly string[][] Tiers =
+        {
+            new[] { "SProfile_AlertResponse_Officer" },
+            new[] { "SProfile_AlertResponse_Officer", "SProfile_AlertResponse_Rifler", "SProfile_AlertResponse_Scout" },
+            new[] { "SProfile_AlertResponse_Officer", "SProfile_AlertResponse_Rifler", "SProfile_AlertResponse_Scout",
+                "SProfile_AlertResponse_Medic" },
+            new[] { "SProfile_AlertResponse_Rifler", "SProfile_AlertResponse_Scout", "SProfile_AlertResponse_Medic",
+                "SProfile_SoSecGuard_T1" },
+            new[] { "SProfile_AlertResponse_Rifler", "SProfile_AlertResponse_Scout", "SProfile_AlertResponse_Medic",
+                "SProfile_SoSecGuard_T1", "SProfile_SoSecSergeant", "SProfile_SoSecGuard_Sweeper" },
+        };
+
+        int round, lives;
+        bool sawAny, waiting;
+        float nextAt;
 
         public override string Id { get { return "survival"; } }
         public override string Name { get { return "Survival"; } }
 
         public override void Declare(OptionList options)
         {
-            options.Number("waves", "Survival: waves", 5, 20);
-            options.Number("waveSeconds", "Survival: seconds per wave", 45, 120);
+            options.Number("rounds", "Survival: rounds", 5, 30);
+            options.Number("breakSeconds", "Survival: break between rounds (seconds)", 8, 30);
             options.Number("lives", "Survival: lives", 3, 10);
         }
 
         public override void OnStart(Match match)
         {
-            wave = 1;
+            round = 0;
             lives = Mathf.Max(1, match.Number("lives"));
-            match.Log("survive " + Waves(match) + " waves of " + Seconds(match) + " seconds; the enemies grow each wave.");
-            Arm(match);
-            Ramp(match);
+            // a round never refills: its enemies are the round
+            match.Override("enemyRespawn", 99999);
+            StartRound(match, 1);
+        }
+
+        void StartRound(Match match, int wanted)
+        {
+            round = wanted;
+            waiting = false;
+            sawAny = false;
+            Enemies.SetMix(Tiers[Mathf.Min(round - 1, Tiers.Length - 1)]);
+            match.Override("enemiesPerSpawn", Mathf.Min(8, round));
+            Enemies.SpawnNow(match);
+            match.UpSound();
+            match.Log("round " + round + " of " + Rounds(match) + " - " + Mathf.Min(8, round) +
+                " enem(ies) per spawn point.");
         }
 
         public override void OnTick(Match match)
         {
-            int waveLength = Seconds(match);
-            int waves = Waves(match);
-            int wanted = 1 + (int)(match.Elapsed / waveLength);
-            if (wanted > wave && wanted <= waves)
+            if (waiting)
             {
-                wave = wanted;
-                match.UpSound();
-                match.Log("wave " + wave + " of " + waves + ".");
-                Ramp(match);
+                if (Time.time >= nextAt)
+                    StartRound(match, round + 1);
+                return;
             }
-            if (match.Elapsed >= waves * waveLength)
-                match.Win("survived all " + waves + " waves.");
+            int alive = Enemies.Alive();
+            if (!sawAny)
+            {
+                if (alive > 0)
+                    sawAny = true;
+                return;
+            }
+            if (alive > 0 || Enemies.Coming() > 0)
+                return;
+            if (round >= Rounds(match))
+            {
+                match.Win("cleared all " + round + " rounds.");
+                return;
+            }
+            waiting = true;
+            nextAt = Time.time + Break(match);
+            match.UpSound();
+            match.Log("round " + round + " cleared - next round in " + Break(match) + " second(s).");
         }
 
         public override void OnDeath(Match match)
@@ -187,43 +227,30 @@ namespace Gratta.GameModes
             lives--;
             if (lives <= 0)
             {
-                match.Lose("overrun on wave " + wave + " of " + Waves(match) + ".");
+                match.Lose("overrun on round " + round + " of " + Rounds(match) + ".");
                 return;
             }
             match.Log("killed - " + lives + (lives == 1 ? " life" : " lives") + " left.");
             match.DownSound();
         }
 
-        public override void OnRespawn(Match match) { Arm(match); }
+        public override void OnEnd(Match match)
+        {
+            Enemies.SetMix(null);
+        }
 
         public override string Status(Match match)
         {
             if (match.StartedAt <= 0f)
                 return null;
-            int waveLength = Seconds(match);
-            float left = Mathf.Max(0f, waveLength - (match.Elapsed - (wave - 1) * waveLength));
-            return "Wave " + wave + " / " + Waves(match) + "   " + (int)left + "s left\nLives " + lives;
+            if (waiting)
+                return "Round " + round + " / " + Rounds(match) + " cleared\nNext round in " +
+                    Mathf.Max(0, (int)(nextAt - Time.time)) + "s\nLives " + lives;
+            return "Round " + round + " / " + Rounds(match) + "   enemies left " + Enemies.Alive() +
+                "\nLives " + lives;
         }
 
-        int Waves(Match match) { return Mathf.Max(1, match.Number("waves")); }
-        int Seconds(Match match) { return Mathf.Max(5, match.Number("waveSeconds")); }
-
-        static void Arm(Match match)
-        {
-            var weapon = match.Loadout();
-            if (weapon != null)
-                match.GiveWeapon(weapon);
-        }
-
-        /// <summary>Every wave: one more enemy per spawn point, coming back faster, and respawning
-        /// even when the player stands on the spawn.</summary>
-        void Ramp(Match match)
-        {
-            match.Override("enemiesPerSpawn", Mathf.Min(8, wave));
-            match.Override("enemyRespawn", Mathf.Max(3, 30 - wave * 4));
-            match.Override("respawnDistance", 0);
-            if (match.Number("removeBodies") < 0)
-                match.Override("removeBodies", 10);
-        }
+        int Rounds(Match match) { return Mathf.Max(1, match.Number("rounds")); }
+        int Break(Match match) { return Mathf.Max(0, match.Number("breakSeconds")); }
     }
 }

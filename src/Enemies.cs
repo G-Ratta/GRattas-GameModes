@@ -287,11 +287,12 @@ namespace Gratta.GameModes
 
         /// <summary>Puts the match's first enemies on the field, at the spawn points: the shortfall
         /// between what should stand and what is standing (or on its way) is due at once.</summary>
-        public static void SpawnNow(Match match)
+        public static int SpawnNow(Match match)
         {
             if (unavailable || runType == null)
-                return;
+                return 0;
             int option = match.Number("enemiesPerSpawn");
+            int queued = 0;
             foreach (var group in Groups())
             {
                 int wanted = option;
@@ -304,8 +305,32 @@ namespace Gratta.GameModes
                 var due = group.Field<List<float>>("Due").Value;
                 int standing = Standing(group) + due.Count;
                 for (int i = standing; i < wanted; i++)
+                {
                     due.Add(Time.time);
+                    queued++;
+                }
             }
+            return queued;
+        }
+
+        /// <summary>How many of the level's spawns' enemies stand now.</summary>
+        public static int Alive()
+        {
+            int alive = 0;
+            foreach (var group in Groups())
+                foreach (Component c in (IEnumerable)group.Field("Alive").GetValue())
+                    if (c is Sosig sosig && sosig != null && !sosig.Dead)
+                        alive++;
+            return alive;
+        }
+
+        /// <summary>How many of the level's spawns' enemies are on their way in.</summary>
+        public static int Coming()
+        {
+            int coming = 0;
+            foreach (var group in Groups())
+                coming += group.Field<int>("Coming").Value;
+            return coming;
         }
 
 
@@ -354,6 +379,16 @@ namespace Gratta.GameModes
         static Type enemiesGameType;
         static List<object> mix;
         static string mixFor;
+        static string[] mixOverride;
+
+        /// <summary>A mode's own enemy types, such as Survival's rounds getting harder. Null puts
+        /// the map's list (or the built-in mix) back.</summary>
+        public static void SetMix(string[] ids)
+        {
+            mixOverride = ids != null && ids.Length > 0 ? ids : null;
+            mix = null;
+            mixFor = null;
+        }
 
         /// <summary>For the self-test: the names of the enemy types being mixed in.</summary>
         internal static List<string> MixedNames
@@ -387,7 +422,9 @@ namespace Gratta.GameModes
                 return mix;
             var ids = new List<string>();
             var list = match.Map.Data["enemyProfiles"] as Newtonsoft.Json.Linq.JArray;
-            if (list != null && list.Count > 0)
+            if (mixOverride != null)
+                ids.AddRange(mixOverride);
+            else if (list != null && list.Count > 0)
                 foreach (var id in list)
                     ids.Add((string)id);
             else
@@ -437,7 +474,7 @@ namespace Gratta.GameModes
         /// <summary>Picks this spawn point's enemy type: a fresh one when its wave is wiped out.</summary>
         static void MixProfile(Match match, Traverse group)
         {
-            if (!match.Switch("enemyMix"))
+            if (mixOverride == null && !match.Switch("enemyMix"))
                 return;
             var pool = Mix(match);
             if (pool.Count == 0)

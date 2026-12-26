@@ -281,40 +281,54 @@ namespace Gratta.GameModes
                 record ?? "no record");
             run.Check("the scoreboard shows the record", Scoreboard.Panel.CurrentText.Contains("streak"), Scoreboard.Panel.CurrentText);
 
-            run.Stage("a Survival", 120);
+            run.Stage("a Survival", 180);
             modeChoice.Value = "survival";
-            numbers["waves"].Value = 2;
-            numbers["waveSeconds"].Value = 8;
+            numbers["rounds"].Value = 2;
+            numbers["breakSeconds"].Value = 3;
             numbers["lives"].Value = 10;
             GameModesPlugin.I.StartMatch();
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             run.Check("survival begins", match != null && match.Running);
-            int points = 0, perPoint = 0;
-            for (int w = 0; w < 40; w++)
+            int points = 0;
+            foreach (var group in Enemies.Groups())
+                points++;
+            for (int w = 0; w < 20 && Enemies.Alive() < points; w++) yield return run.WaitGame(1f);
+            run.Check("round one sends one enemy per spawn point", points > 0 && Enemies.Alive() == points,
+                Enemies.Alive() + " of " + points + " standing");
+            run.Check("round one sends the simple officers",
+                Enemies.MixedNames.Count == 1 && Enemies.MixedNames[0] == "SProfile_AlertResponse_Officer",
+                string.Join(", ", Enemies.MixedNames.ToArray()));
+            foreach (var group in Enemies.Groups())
             {
-                points = 0; perPoint = 0;
-                foreach (var group in Enemies.Groups())
+                var alive = group.Field("Alive").GetValue() as List<UnityEngine.Component>;
+                if (alive != null && alive.Count > 0)
                 {
-                    points++;
-                    perPoint += group.Field("Enemy").Field<int>("Count").Value;
-                }
-                if (points > 0 && perPoint == points * 2)
+                    Singleton<AIManager>.I.DestroySosig((Sosig)alive[0]);
                     break;
-                yield return run.WaitGame(1f);
+                }
             }
-            run.Check("the second wave grows the spawns", points > 0 && perPoint == points * 2,
-                perPoint + " of " + (points * 2) + " across " + points + " spawn(s)");
+            yield return run.WaitGame(3f);
+            run.Check("no reinforcements mid-round", Enemies.Alive() == points - 1, Enemies.Alive() + " standing");
+            var doomedNow = new List<Sosig>();
+            foreach (var group in Enemies.Groups())
+                foreach (Component c in (IEnumerable)group.Field("Alive").GetValue())
+                    if (c is Sosig sosig && sosig != null && !sosig.Dead)
+                        doomedNow.Add(sosig);
+            foreach (var sosig in doomedNow)
+                Singleton<AIManager>.I.DestroySosig(sosig);
+            for (int w = 0; w < 30 && Enemies.Alive() < points * 2; w++) yield return run.WaitGame(1f);
+            run.Check("the next round brings a bigger wave", Enemies.Alive() == points * 2, Enemies.Alive() + " standing");
+            run.Check("and tougher enemies", Enemies.MixedNames.Count > 1, string.Join(", ", Enemies.MixedNames.ToArray()));
             for (int d = 0; match != null && d < 20; d++)
                 match.Mode.OnDeath(match);
             yield return run.WaitGame(0.5f);
             string ending = GameModesPlugin.I.Shown != null ? GameModesPlugin.I.Shown.Result : null;
             run.Check("running out of lives ends it", match == null && ending != null && ending.Contains("overrun"),
                 match == null ? (ending ?? "no result") : "still running");
-            numbers["waves"].Value = -1;
-            numbers["waveSeconds"].Value = -1;
+            numbers["rounds"].Value = -1;
+            numbers["breakSeconds"].Value = -1;
             numbers["lives"].Value = -1;
             modeChoice.Value = MapDefault;
-
             run.Stage("back to the Hub", 180);
             yield return run.Guard("returning", run.ReturnToHub());
             yield return run.WaitGame(1f);

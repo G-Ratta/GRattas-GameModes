@@ -1,6 +1,6 @@
 # GRatta's GameModes
 
-**Beta (0.2.8):** expect bugs, and things may change between versions.
+**Beta (0.2.9):** expect bugs, and things may change between versions.
 
 Free For All, Gun Game and Survival for any RETUBED map, and a base for your own modes. Needs TubeKit.
 
@@ -23,6 +23,12 @@ Set it up under **Scoreboard** in the wrist menu's MODS tab.
 
 Every key you can set is shown in `example.gamemodes.json.txt`.
 Your map does not depend on GameModes: without it, the file is ignored.
+
+## Survival rounds
+Each round sends its own enemies and grows: one per spawn point in round one, one more every round.
+Round one sends simple Alert Response officers, and later rounds add riflers, scouts, medics and
+SoSec guards. Nothing respawns until the round is cleared - then a short break, then the next round.
+Rounds, the break and your lives are set in SETTINGS under SURVIVAL.
 
 ## Enemies
 By default the map waits quietly: no enemies before a match, they walk in from the map's spawn points
