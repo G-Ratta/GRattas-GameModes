@@ -22,10 +22,13 @@
     "levelsLostOnDeath": 1,
     "randomOrder": false,
 
-    // survival: rounds, the break between them, and lives
+    // survival: rounds, the break between them, lives, and the Scrap economy
     "rounds": 5,
     "breakSeconds": 8,
     "lives": 3,
+    "scrapStart": 200,
+    "scrapPerKill": 25,
+    "scrapPerRound": 75,
 
     // enemies during a match; -1 keeps what the level does
     "spawnInMatch": true,

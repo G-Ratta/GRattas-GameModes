@@ -1,6 +1,6 @@
 # GRatta's GameModes
 
-**Beta (0.2.9):** expect bugs, and things may change between versions.
+**Beta (0.2.10):** expect bugs, and things may change between versions.
 
 Free For All, Gun Game and Survival for any RETUBED map, and a base for your own modes. Needs TubeKit.
 
@@ -29,6 +29,12 @@ Each round sends its own enemies and grows: one per spawn point in round one, on
 Round one sends simple Alert Response officers, and later rounds add riflers, scouts, medics and
 SoSec guards. Nothing respawns until the round is cleared - then a short break, then the next round.
 Rounds, the break and your lives are set in SETTINGS under SURVIVAL.
+
+The run pays **Scrap**: a little per kill, more for every round cleared. The VendO sells the guns with it -
+round one has the pistols, and the heavier gear stays locked, with its price on show, until its round
+(SMGs at round 2, carbines at 3, rifles at 4, the heavy guns at 5). Every run starts fresh with 200
+Scrap and the guns locked again. This needs **GRatta's Configable Vendo Framework**; without it,
+survival plays on with no economy and the map stays a normal sandbox.
 
 ## Enemies
 By default the map waits quietly: no enemies before a match, they walk in from the map's spawn points

@@ -170,6 +170,9 @@ namespace Gratta.GameModes
             options.Number("rounds", "Survival: rounds", 5, 30);
             options.Number("breakSeconds", "Survival: break between rounds (seconds)", 8, 30);
             options.Number("lives", "Survival: lives", 3, 10);
+            options.Number("scrapStart", "Survival: scrap to start", 200, 1000);
+            options.Number("scrapPerKill", "Survival: scrap per kill", 25, 200);
+            options.Number("scrapPerRound", "Survival: scrap per round cleared", 75, 500);
         }
 
         public override void OnStart(Match match)
@@ -178,6 +181,7 @@ namespace Gratta.GameModes
             lives = Mathf.Max(1, match.Number("lives"));
             // a round never refills: its enemies are the round
             match.Override("enemyRespawn", 99999);
+            VendoEconomy.FreshRun(Mathf.Max(0, match.Number("scrapStart")));
             StartRound(match, 1);
         }
 
@@ -218,8 +222,14 @@ namespace Gratta.GameModes
             }
             waiting = true;
             nextAt = Time.time + Break(match);
+            VendoEconomy.Bank(match.Number("scrapPerRound") * round, "round " + round + " cleared");
             match.UpSound();
             match.Log("round " + round + " cleared - next round in " + Break(match) + " second(s).");
+        }
+
+        public override void OnKill(Match match)
+        {
+            VendoEconomy.Bank(match.Number("scrapPerKill"), "a survival kill");
         }
 
         public override void OnDeath(Match match)
@@ -237,7 +247,11 @@ namespace Gratta.GameModes
         public override void OnEnd(Match match)
         {
             Enemies.SetMix(null);
+            VendoEconomy.Close();
         }
+
+        /// <summary>The round now, 0 while no match runs.</summary>
+        internal int Round { get { return round; } }
 
         public override string Status(Match match)
         {
@@ -245,9 +259,10 @@ namespace Gratta.GameModes
                 return null;
             if (waiting)
                 return "Round " + round + " / " + Rounds(match) + " cleared\nNext round in " +
-                    Mathf.Max(0, (int)(nextAt - Time.time)) + "s\nLives " + lives;
+                    Mathf.Max(0, (int)(nextAt - Time.time)) + "s\nLives " + lives +
+                    "   Scrap " + VendoApi.Balance(VendoEconomy.Scrap);
             return "Round " + round + " / " + Rounds(match) + "   enemies left " + Enemies.Alive() +
-                "\nLives " + lives;
+                "\nLives " + lives + "   Scrap " + VendoApi.Balance(VendoEconomy.Scrap);
         }
 
         int Rounds(Match match) { return Mathf.Max(1, match.Number("rounds")); }

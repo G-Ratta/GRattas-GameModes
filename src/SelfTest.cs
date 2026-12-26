@@ -289,6 +289,15 @@ namespace Gratta.GameModes
             GameModesPlugin.I.StartMatch();
             for (int w = 0; w < 30 && (match == null || !match.Running); w++) yield return run.WaitGame(1f);
             run.Check("survival begins", match != null && match.Running);
+            run.Check("the survival shop opens with 200 Scrap",
+                VendoApi.Installed && VendoApi.Balance(VendoEconomy.Scrap) == 200,
+                VendoApi.Installed ? "Scrap " + VendoApi.Balance(VendoEconomy.Scrap) : "the vendo framework is not installed");
+            run.Check("round one unlocks only the pistols",
+                VendoEconomy.UnlockAt(1) && !VendoEconomy.UnlockAt(4) && VendoEconomy.RuleAttached("M4A1"),
+                "round 1 " + VendoEconomy.UnlockAt(1) + ", round 4 " + VendoEconomy.UnlockAt(4) +
+                ", rule " + VendoEconomy.RuleAttached("M4A1"));
+            run.Check("a locked gun keeps its price", VendoEconomy.PriceOf("M4A1") == 550,
+                "M4A1 " + VendoEconomy.PriceOf("M4A1") + " Scrap");
             int points = 0;
             foreach (var group in Enemies.Groups())
                 points++;
@@ -298,6 +307,10 @@ namespace Gratta.GameModes
             run.Check("round one sends the simple officers",
                 Enemies.MixedNames.Count == 1 && Enemies.MixedNames[0] == "SProfile_AlertResponse_Officer",
                 string.Join(", ", Enemies.MixedNames.ToArray()));
+            int scrapBefore = VendoApi.Balance(VendoEconomy.Scrap);
+            CountKill();
+            run.Check("a kill pays scrap", VendoApi.Balance(VendoEconomy.Scrap) == scrapBefore + 25,
+                scrapBefore + " -> " + VendoApi.Balance(VendoEconomy.Scrap));
             foreach (var group in Enemies.Groups())
             {
                 var alive = group.Field("Alive").GetValue() as List<UnityEngine.Component>;
@@ -319,12 +332,19 @@ namespace Gratta.GameModes
             for (int w = 0; w < 30 && Enemies.Alive() < points * 2; w++) yield return run.WaitGame(1f);
             run.Check("the next round brings a bigger wave", Enemies.Alive() == points * 2, Enemies.Alive() + " standing");
             run.Check("and tougher enemies", Enemies.MixedNames.Count > 1, string.Join(", ", Enemies.MixedNames.ToArray()));
+            run.Check("clearing a round pays out", VendoApi.Balance(VendoEconomy.Scrap) == scrapBefore + 25 + 75,
+                "Scrap " + VendoApi.Balance(VendoEconomy.Scrap));
+            run.Check("round two unlocks the SMGs", VendoEconomy.UnlockAt(2) && !VendoEconomy.UnlockAt(4),
+                "round 2 " + VendoEconomy.UnlockAt(2) + ", round 4 " + VendoEconomy.UnlockAt(4));
             for (int d = 0; match != null && d < 20; d++)
                 match.Mode.OnDeath(match);
             yield return run.WaitGame(0.5f);
             string ending = GameModesPlugin.I.Shown != null ? GameModesPlugin.I.Shown.Result : null;
             run.Check("running out of lives ends it", match == null && ending != null && ending.Contains("overrun"),
                 match == null ? (ending ?? "no result") : "still running");
+            run.Check("the shop closes outside survival",
+                VendoEconomy.UnlockAt(4) && VendoEconomy.PriceOf("M4A1") == 0,
+                "round 4 open " + VendoEconomy.UnlockAt(4) + ", price " + VendoEconomy.PriceOf("M4A1"));
             numbers["rounds"].Value = -1;
             numbers["breakSeconds"].Value = -1;
             numbers["lives"].Value = -1;

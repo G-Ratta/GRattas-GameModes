@@ -23,6 +23,7 @@ namespace Gratta.GameModes
 
     [BepInPlugin(ModInfo.Guid, ModInfo.Name, ModInfo.Version)]
     [BepInDependency(TubeKitInfo.Guid, ModInfo.TubeKit)]
+    [BepInDependency("gratta.vendoframework", BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency("gratta.wristmenus", BepInDependency.DependencyFlags.SoftDependency)]
     public partial class GameModesPlugin : BaseUnityPlugin
     {
@@ -87,6 +88,16 @@ namespace Gratta.GameModes
         }
         /// <summary>True when the map (or the player) wants the enemies held until a match runs.</summary>
         internal bool MatchOnlyEnemies { get { return current != null && Resolve(current, "spawnInMatch") != 0; } }
+
+        /// <summary>The survival round now, or 0 when no survival match runs.</summary>
+        internal int SurvivalRound
+        {
+            get
+            {
+                var survival = Modes.Find("survival") as Survival;
+                return survival != null && match != null && match.Mode == survival && match.Running ? survival.Round : 0;
+            }
+        }
         internal string ChosenMode { get { return modeChoice.Value; } }
         internal void ChooseMode(string id) { modeChoice.Value = id; }
         Coroutine starting;
@@ -107,6 +118,7 @@ namespace Gratta.GameModes
             Modes.Register(new FreeForAll());
             Modes.Register(new GunGame());
             Modes.Register(new Survival());
+            VendoEconomy.Setup();
         }
 
         // Start runs after every plugin's Awake, so other mods' modes are all registered by now
